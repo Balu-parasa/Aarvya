@@ -39,10 +39,10 @@ export default function ArchitecturePage() {
               </div>
             </Link>
 
-            {/* Demo Mode Badge */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-              <span>🧪</span>
-              <span>Demo Mode</span>
+            {/* Production Live Badge */}
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+              <span className="w-2 h-2 rounded-full bg-teal-600 animate-pulse"></span>
+              <span>Production Live</span>
             </div>
           </div>
         </div>
@@ -243,19 +243,22 @@ export default function ArchitecturePage() {
                 </span>
                 <div className="flex flex-col items-start gap-2.5">
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    React + TypeScript + Tailwind CSS
+                    React 19 + TypeScript + Vite 6
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Next.js 16 (Turbopack)
+                    Tailwind CSS v4 (Modern Design Tokens)
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Responsive mobile-first UI
+                    Responsive Mobile-First Interface
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Recharts for charts
+                    Recharts Dynamic Distress Visualizations
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Lucide icons
+                    Lucide Healthcare Iconography
+                  </span>
+                  <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
+                    AuthGuard Strict Route Protection
                   </span>
                 </div>
               </div>
@@ -269,22 +272,25 @@ export default function ArchitecturePage() {
                 </span>
                 <div className="flex flex-col items-start gap-2.5">
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Python 3.12 + Django 6.x
+                    Python 3.12 + Django 6.1
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
                     Django REST Framework (DRF)
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    PostgreSQL / SQLite database
+                    SQLite3 / PostgreSQL Database
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Django ORM & Model Security
+                    Django PBKDF2 Password Hashing
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Token Auth & CORS Middleware
+                    Token Auth & CORS Security Middleware
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Role-based access control (3 Roles)
+                    Strict Role-Based Access Control (3 Roles)
+                  </span>
+                  <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
+                    Gmail SMTP TLS Email Relay (Port 587)
                   </span>
                 </div>
               </div>
@@ -294,35 +300,26 @@ export default function ArchitecturePage() {
             <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 shadow-xs flex flex-col justify-between">
               <div>
                 <span className="text-[11px] font-bold text-[#0284C7] uppercase tracking-wider block mb-4">
-                  AI INTEGRATION ARCHITECTURE
+                  AI & INTELLIGENCE SERVICES
                 </span>
                 <div className="flex flex-col items-start gap-2.5">
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Gemini API via secure server-side function
+                    Google Gemini 1.5 Flash Companion API
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Bhashini API — Indian-language ASR/TTS/translation (placeholder)
+                    Bilingual Indic Translation Engine (Hindi ⟷ English)
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    IndicBERT / MuRIL — sentiment/emotion (placeholder)
+                    Trauma-Informed First-Aid Guardrails
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    Whisper / Vosk — speech-to-text (placeholder)
+                    Crisis Keyword Triage & 112 Protocol Escalation
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    wav2vec2 + librosa — acoustic features (placeholder)
+                    Resilient Heuristic Grounding Fallback Engine
                   </span>
                   <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    OpenCV / MediaPipe — face-region tracking (placeholder)
-                  </span>
-                  <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    pyVHR / rPPG — pulse-related signal (placeholder)
-                  </span>
-                  <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    XGBoost / time-series risk model (placeholder)
-                  </span>
-                  <span className="px-3.5 py-1.5 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] text-xs font-medium">
-                    SHAP-style explainability panel (placeholder)
+                    Dynamic Calibrated Distress Scoring (16–95 Scale)
                   </span>
                 </div>
               </div>

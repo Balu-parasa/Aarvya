@@ -10,6 +10,8 @@ export interface User {
   distressScore?: number;
   nextCheckinTime?: string;
   symptoms?: string[];
+  todayCheckinCompleted?: boolean;
+  lastCheckinDate?: string;
 }
 
 export interface PriorityCase {
@@ -68,6 +70,7 @@ export interface CheckinSubmissionData {
   checkin_time?: string;
   feeling?: string;
   distress_score?: number;
+  symptoms?: string[];
 }
 
 export interface InterventionLogItem {

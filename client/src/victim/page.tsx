@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   MessageSquare,
   Mic,
@@ -8,6 +8,7 @@ import {
   Mic2,
   Brain,
   Heart,
+  HeartPulse,
   Gamepad2,
   Wind,
   Phone,
@@ -18,6 +19,7 @@ import {
   AlertTriangle,
   X,
   CheckCircle,
+  CheckCircle2,
   Camera,
   Check,
   Send,
@@ -28,6 +30,7 @@ import {
   ArrowDown,
   ArrowUp,
   Settings,
+  Calendar,
 } from 'lucide-react';
 import TopNavigation from '@/components/layout/top-navigation';
 import EmergencyModal from '@/components/ui/emergency-modal';
@@ -71,34 +74,162 @@ export default function VictimPortal() {
   const [sosModalOpen, setSosModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
 
-  // User state
+  // User identity & assessment state
   const userName = user?.name || 'Asha';
-  const [distressScore, setDistressScore] = useState<number>(() => user?.distressScore ?? 52);
+  const isAssessed = Boolean(
+    user?.hasCompletedCheckin &&
+    user?.distressScore !== null &&
+    user?.distressScore !== undefined &&
+    user?.distressScore > 0
+  );
+  const [distressScore, setDistressScore] = useState<number | null>(() => (isAssessed ? user!.distressScore! : null));
+  const todayCompleted = Boolean(user?.todayCheckinCompleted);
+  const lastCheckinDate = user?.lastCheckinDate;
   const checkinTime = user?.nextCheckinTime || 'Tomorrow, 10:30 AM';
 
   // Real-time score notification toast
   const [scoreNotice, setScoreNotice] = useState<{ text: string; delta: number } | null>(null);
 
-  // Synchronize initial score from user if loaded
+  // Synchronize score from authenticated user when loaded
   useEffect(() => {
-    if (user?.distressScore !== undefined && Math.abs(user.distressScore - distressScore) > 20 && distressScore === 52) {
+    if (user?.distressScore !== undefined && user?.distressScore !== null && user?.hasCompletedCheckin) {
       setDistressScore(user.distressScore);
+    } else if (user && !user.hasCompletedCheckin) {
+      setDistressScore(null);
     }
-  }, [user?.distressScore]);
+  }, [user?.distressScore, user?.hasCompletedCheckin]);
+
+  // Real-time Checkin History from Database
+  const [checkinHistory, setCheckinHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  const fetchHistory = useCallback(async () => {
+    if (!user?.email) return;
+    try {
+      const res = await api.getUserCheckinHistory(user.email);
+      setCheckinHistory(res.history || []);
+    } catch (e) {
+      console.warn('Failed to fetch checkin history:', e);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [user?.email]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  // Real dynamic trend data for AreaChart
+  const distressData = useMemo(() => {
+    if (!checkinHistory || checkinHistory.length === 0) {
+      if (distressScore !== null && isAssessed) {
+        return [{ name: 'Baseline', score: distressScore, feeling: 'Initial', fullDate: 'Initial Assessment' }];
+      }
+      return [];
+    }
+    return checkinHistory.map((h, idx) => ({
+      name: h.name || h.date || `Day ${idx + 1}`,
+      score: h.score,
+      feeling: h.feeling || 'Steady',
+      fullDate: h.fullDate || h.date,
+    }));
+  }, [checkinHistory, distressScore, isAssessed]);
+
+  // Daily checkin form state
+  const [dailyFeeling, setDailyFeeling] = useState<string>('Okay');
+  const [dailySymptoms, setDailySymptoms] = useState<string[]>([]);
+  const [courtStress, setCourtStress] = useState<boolean>(false);
+  const [dailySubmitting, setDailySubmitting] = useState(false);
+  const [dailySuccess, setDailySuccess] = useState(false);
+
+  const dailyFeelings = [
+    { key: 'Good', baseScore: 22, label: 'Grounded / Calm', desc: 'Feeling balanced, peaceful, and safe' },
+    { key: 'Okay', baseScore: 38, label: 'Managing / Steady', desc: 'Doing okay, minor daily strain' },
+    { key: 'Unsure', baseScore: 52, label: 'Mixed / Unsure', desc: 'Experiencing mixed or fluctuating emotions' },
+    { key: 'Worried', baseScore: 68, label: 'Anxious / Fearful', desc: 'Elevated anxiety or legal hearing stress' },
+    { key: 'Very low', baseScore: 85, label: 'Overwhelmed / Crisis', desc: 'Severe emotional burden or acute panic' },
+  ];
+
+  const availableCheckinSymptoms = [
+    'Headache / Migraine',
+    'Insomnia / Sleeplessness',
+    'Chest tightness / Shallow breath',
+    'Severe fatigue / Exhaustion',
+    'Rapid heartbeat / Palpitations',
+    'Restlessness / Shaking',
+  ];
+
+  const previewScore = useMemo(() => {
+    const found = dailyFeelings.find((f) => f.key === dailyFeeling) || dailyFeelings[1];
+    let score = found.baseScore;
+    score += dailySymptoms.length * 3;
+    if (courtStress) score += 7;
+    return Math.max(16, Math.min(95, score));
+  }, [dailyFeeling, dailySymptoms, courtStress]);
+
+  const handleDailyCheckinSubmit = async () => {
+    if (!user?.email) return;
+    setDailySubmitting(true);
+    try {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await api.submitCheckin({
+        email: user.email,
+        name: user.name || userName,
+        feeling: dailyFeeling,
+        distress_score: previewScore,
+        symptoms: dailySymptoms,
+        checkin_time: `Today at ${timeStr}`,
+        language: 'English',
+        text_consent: true,
+        voice_consent: true,
+        camera_consent: false,
+        medication_consent: false,
+        sms_consent: true,
+      });
+
+      setDistressScore(previewScore);
+      updateUser({
+        hasCompletedCheckin: true,
+        todayCheckinCompleted: true,
+        distressScore: previewScore,
+        symptoms: dailySymptoms,
+        lastCheckinDate: `Today at ${timeStr}`,
+      });
+
+      await fetchHistory();
+
+      setDailySuccess(true);
+      setTimeout(() => {
+        setDailySuccess(false);
+        setActiveModal(null);
+        setScoreNotice({
+          text: `Today's check-in recorded! Real-time score: ${previewScore}/100`,
+          delta: distressScore !== null ? previewScore - distressScore : previewScore,
+        });
+        setTimeout(() => setScoreNotice(null), 5500);
+      }, 1000);
+    } catch (err: any) {
+      console.error('Error submitting daily checkin:', err);
+    } finally {
+      setDailySubmitting(false);
+    }
+  };
 
   // Central Real-time Score Modifier
   const applyScoreUpdate = useCallback(
     async (delta: number, reason: string) => {
       setDistressScore((prev) => {
-        const next = Math.max(16, Math.min(95, prev + delta));
+        const base = prev !== null ? prev : 50;
+        const next = Math.max(16, Math.min(95, base + delta));
         setScoreNotice({ text: reason, delta });
         setTimeout(() => setScoreNotice(null), 5500);
 
-        // Sync with Django DB
         if (user?.email) {
           api.updateUserCheckin({ email: user.email, distress_score: next }).catch(() => {});
         }
-        updateUser({ distressScore: next });
+        updateUser({ distressScore: next, hasCompletedCheckin: true });
         return next;
       });
     },
@@ -110,17 +241,9 @@ export default function VictimPortal() {
   const [tempTime, setTempTime] = useState(checkinTime);
   const [timeSaving, setTimeSaving] = useState(false);
 
-  // Dynamic Trend data for victim distress based on actual real-time score
-  const distressData = [
-    { name: 'Day 1', score: Math.min(100, distressScore + 12) },
-    { name: 'Day 3', score: Math.min(100, distressScore + 8) },
-    { name: 'Day 5', score: Math.min(100, distressScore + 14) },
-    { name: 'Day 7', score: Math.max(10, distressScore + 4) },
-    { name: 'Today', score: distressScore },
-  ];
-
-  // Actions list matching the exact 13 items
+  // Actions list matching the exact 13 items with Daily Check-in prioritized
   const actions = [
+    { id: 'daily-checkin', icon: HeartPulse, title: "Daily wellness check-up", desc: "Log feelings, symptoms & real score" },
     { id: 'chat', icon: MessageSquare, title: 'Talk to Aarvya chatbot', desc: 'Chat with our AI companion' },
     { id: 'voice-assistant', icon: Mic, title: 'AI voice assistant', desc: 'Speak naturally, get support' },
     { id: 'translator', icon: Languages, title: 'AI translator', desc: 'Translate in real-time' },
@@ -588,32 +711,39 @@ export default function VictimPortal() {
     setShowTimeModal(false);
   };
 
-  // Dynamic Score Categorization matching exact required text:
-  // <= 35: Low
-  // 36 - 65: Moderate
-  // >= 66: Elevated
-  const scoreLevel = distressScore <= 35 ? 'Low' : distressScore <= 65 ? 'Moderate' : 'High';
+  // Dynamic Score Categorization:
+  const isAssessedScore = isAssessed && distressScore !== null;
+  const scoreLevel = !isAssessedScore
+    ? 'Not Assessed'
+    : distressScore <= 35
+    ? 'Low'
+    : distressScore <= 65
+    ? 'Moderate'
+    : 'High';
 
-  const scoreHeading =
-    scoreLevel === 'Low'
-      ? 'Low — Wellness steady'
-      : scoreLevel === 'Moderate'
-      ? 'Moderate — Support available'
-      : 'Elevated — Support recommended';
+  const scoreHeading = !isAssessedScore
+    ? 'Initial Wellness Assessment Pending'
+    : scoreLevel === 'Low'
+    ? 'Low — Wellness steady'
+    : scoreLevel === 'Moderate'
+    ? 'Moderate — Support available'
+    : 'Elevated — Support recommended';
 
-  const scoreDescription =
-    scoreLevel === 'Low'
-      ? 'Your emotional indicators are stable. Routine self-care and gentle check-ins are working well.'
-      : scoreLevel === 'Moderate'
-      ? 'Your score is steady or showing mild tension. Aarvya is here with calming tools, and a counsellor can assist if needed.'
-      : 'High emotional burden detected. A dedicated counsellor has been notified to provide immediate gentle support.';
+  const scoreDescription = !isAssessedScore
+    ? `Welcome to Aarvya, ${userName}. Complete your first daily check-in to establish your baseline score and care plan.`
+    : scoreLevel === 'Low'
+    ? 'Your emotional indicators are stable. Routine self-care and gentle check-ins are working well.'
+    : scoreLevel === 'Moderate'
+    ? 'Your score is steady or showing mild tension. Aarvya is here with calming tools, and a counsellor can assist if needed.'
+    : 'High emotional burden detected. A dedicated counsellor has been notified to provide immediate gentle support.';
 
-  const scoreLevelColor =
-    scoreLevel === 'Low'
-      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-      : scoreLevel === 'Moderate'
-      ? 'text-amber-700 bg-amber-50 border-amber-200'
-      : 'text-rose-700 bg-rose-50 border-rose-200';
+  const scoreLevelColor = !isAssessedScore
+    ? 'text-slate-700 bg-slate-100 border-slate-300'
+    : scoreLevel === 'Low'
+    ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+    : scoreLevel === 'Moderate'
+    ? 'text-amber-700 bg-amber-50 border-amber-200'
+    : 'text-rose-700 bg-rose-50 border-rose-200';
 
   return (
     <AuthGuard allowedRoles={['victim']}>
@@ -632,18 +762,13 @@ export default function VictimPortal() {
               </p>
             </div>
 
-            {/* Quick Test Reset to 22 */}
+            {/* Daily checkin trigger pill */}
             <button
-              onClick={() => {
-                setDistressScore(22);
-                setSelectedSymptoms([]);
-                applyScoreUpdate(0, 'Wellness steady state restored (Score: 22/100 · Low)');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold text-emerald-800 transition shadow-2xs self-start sm:self-auto cursor-pointer"
-              title="Click to reset score to 22 / 100 Low — Wellness steady"
+              onClick={() => setActiveModal('daily-checkin')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition shadow-xs self-start sm:self-auto cursor-pointer active:scale-95"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Reset Score to 22 (Low)</span>
+              <HeartPulse className="w-3.5 h-3.5" />
+              <span>{todayCompleted ? "Update Today's Check-in" : "Start Today's Check-in"}</span>
             </button>
           </div>
 
@@ -668,46 +793,96 @@ export default function VictimPortal() {
           {/* Dynamic Distress Score Card */}
           <div className="soft-card p-6 sm:p-7 rounded-[28px] bg-white border border-[#DBE2EB] mb-8 shadow-sm transition-all duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              {/* Score Number */}
-              <div className="lg:col-span-3 flex items-baseline gap-2">
-                <span className="text-5xl font-extrabold text-[#142334] transition-all duration-300">
-                  {distressScore}
-                </span>
-                <span className="text-sm font-semibold text-[#64748B]">/ 100</span>
-                <span className={`ml-3 text-xs font-bold border px-2.5 py-1 rounded-full ${scoreLevelColor}`}>
-                  {scoreLevel}
-                </span>
+              {/* Score Number & Badge */}
+              <div className="lg:col-span-3 flex flex-col gap-1.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-5xl font-extrabold text-[#142334] transition-all duration-300">
+                    {distressScore !== null ? distressScore : '--'}
+                  </span>
+                  <span className="text-sm font-semibold text-[#64748B]">/ 100</span>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`text-xs font-bold border px-2.5 py-1 rounded-full ${scoreLevelColor}`}>
+                    {scoreLevel}
+                  </span>
+                  {todayCompleted ? (
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      ✓ Checked in today
+                    </span>
+                  ) : isAssessedScore ? (
+                    <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
+                      ● Today's check-in due
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                      ● First check-in pending
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Explanatory Text */}
-              <div className="lg:col-span-5 space-y-1">
+              {/* Explanatory Text & Action */}
+              <div className="lg:col-span-5 space-y-2">
                 <h2 className="text-base font-bold text-[#142334]">{scoreHeading}</h2>
-                <p className="text-xs text-[#64748B] leading-relaxed">{scoreDescription}</p>
+                <p className="text-xs text-[#64748B] leading-relaxed">
+                  {todayCompleted
+                    ? `Checked in today${lastCheckinDate ? ` (${lastCheckinDate})` : ''}. ${scoreDescription}`
+                    : isAssessedScore
+                    ? `Previous check-in was recorded on ${lastCheckinDate || 'earlier'}. Take 60 seconds to check in today.`
+                    : scoreDescription}
+                </p>
+
+                <div className="pt-1">
+                  {!todayCompleted ? (
+                    <button
+                      onClick={() => setActiveModal('daily-checkin')}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-sm hover:shadow cursor-pointer active:scale-95"
+                    >
+                      <HeartPulse className="w-3.5 h-3.5" />
+                      <span>{isAssessedScore ? "Complete Today's Daily Check-in" : "Start First Wellness Check-in"}</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setActiveModal('daily-checkin')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3 text-slate-500" />
+                      <span>Update / Retake Today's Check-in</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Recharts Area Chart */}
               <div className="lg:col-span-4 h-24 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={distressData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
-                    <YAxis hide domain={[0, 100]} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0F172A',
-                        borderRadius: '8px',
-                        color: '#fff',
-                        fontSize: '11px',
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="score"
-                      stroke={scoreLevel === 'Low' ? '#10B981' : scoreLevel === 'Moderate' ? '#F59E0B' : '#E11D48'}
-                      strokeWidth={2}
-                      fill={scoreLevel === 'Low' ? '#ECFDF5' : scoreLevel === 'Moderate' ? '#FFFBEB' : '#FFF1F2'}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+                {distressData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={distressData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                      <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} tickLine={false} axisLine={false} />
+                      <YAxis hide domain={[0, 100]} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0F172A',
+                          borderRadius: '8px',
+                          color: '#fff',
+                          fontSize: '11px',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="score"
+                        stroke={scoreLevel === 'Low' ? '#10B981' : scoreLevel === 'Moderate' ? '#F59E0B' : '#E11D48'}
+                        strokeWidth={2}
+                        fill={scoreLevel === 'Low' ? '#ECFDF5' : scoreLevel === 'Moderate' ? '#FFFBEB' : '#FFF1F2'}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full w-full flex flex-col items-center justify-center p-3 text-center bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-700">No Check-in History</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">Complete today's check-in to start tracking trends</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -753,6 +928,178 @@ export default function VictimPortal() {
         </main>
 
         {/* ================= MODALS FOR 13 ACTIONS ================= */}
+
+        {/* 0. Daily Wellness Check-in Modal */}
+        {activeModal === 'daily-checkin' && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+            <div className="w-full max-w-xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center border border-teal-200 shadow-2xs">
+                    <HeartPulse className="w-5 h-5 text-teal-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">Daily Wellness Check-in</h3>
+                    <p className="text-xs text-slate-500">Record today's emotional state & physical symptoms</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-full cursor-pointer transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {dailySuccess ? (
+                <div className="py-12 flex flex-col items-center justify-center text-center">
+                  <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 animate-bounce">
+                    <CheckCircle2 className="w-9 h-9" />
+                  </div>
+                  <h4 className="text-xl font-bold text-slate-900">Check-in Saved!</h4>
+                  <p className="text-sm text-slate-500 mt-1 max-w-sm">
+                    Your real-time distress score is <strong className="text-teal-700">{previewScore} / 100</strong>. Your care dashboard and trend trajectory have been updated.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6 py-4">
+                  {/* Step 1: Overall feeling */}
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
+                      1. How are you feeling right now?
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {dailyFeelings.map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setDailyFeeling(f.key)}
+                          className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${
+                            dailyFeeling === f.key
+                              ? 'bg-teal-50/80 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
+                              : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-900">{f.label}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                              Base: {f.baseScore}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-500">{f.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step 2: Somatic symptoms */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        2. Physical symptoms experienced today
+                      </label>
+                      <span className="text-[11px] text-slate-400">Select all that apply</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {availableCheckinSymptoms.map((sym) => {
+                        const isSelected = dailySymptoms.includes(sym);
+                        return (
+                          <button
+                            key={sym}
+                            type="button"
+                            onClick={() => {
+                              if (isSelected) {
+                                setDailySymptoms(dailySymptoms.filter((s) => s !== sym));
+                              } else {
+                                setDailySymptoms([...dailySymptoms, sym]);
+                              }
+                            }}
+                            className={`p-2.5 rounded-xl border text-xs font-medium text-left transition cursor-pointer flex items-center justify-between ${
+                              isSelected
+                                ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold shadow-2xs'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="truncate">{sym.split('/')[0].trim()}</span>
+                            {isSelected && <span className="text-[10px] text-rose-600 font-bold ml-1">+3</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Step 3: Legal / Hearing factor */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Calendar className="w-5 h-5 text-indigo-600 shrink-0" />
+                      <div>
+                        <span className="text-xs font-bold text-slate-800 block">Upcoming Court Hearing</span>
+                        <span className="text-[11px] text-slate-500">Do you have a legal hearing or court appointment this week?</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCourtStress(!courtStress)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                        courtStress
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {courtStress ? 'Yes (+7)' : 'No'}
+                    </button>
+                  </div>
+
+                  {/* Live Real-time Score Preview Banner */}
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-[#122842] text-white flex items-center justify-between shadow-xs">
+                    <div>
+                      <span className="text-[10px] font-mono tracking-wider uppercase text-teal-400 block font-bold">
+                        REAL-TIME SCORE CALIBRATION
+                      </span>
+                      <span className="text-xs text-slate-300 mt-0.5 block">
+                        Calculated from emotional state + {dailySymptoms.length} symptom{dailySymptoms.length !== 1 ? 's' : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-1 bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/15">
+                      <span className="text-2xl font-extrabold text-teal-300">{previewScore}</span>
+                      <span className="text-xs text-slate-300 font-medium">/ 100</span>
+                    </div>
+                  </div>
+
+                  {/* Submit Button */}
+                  <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(null)}
+                      className="px-4 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={dailySubmitting}
+                      onClick={handleDailyCheckinSubmit}
+                      className="px-6 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm cursor-pointer active:scale-95 flex items-center gap-2"
+                    >
+                      {dailySubmitting ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Saving Check-in...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>Submit Today's Check-in</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 1. Chatbot Modal with Google Gemini Integration */}
         {activeModal === 'chat' && (

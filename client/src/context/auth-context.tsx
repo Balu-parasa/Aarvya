@@ -14,6 +14,8 @@ export interface User {
   distressScore?: number;
   nextCheckinTime?: string;
   symptoms?: string[];
+  todayCheckinCompleted?: boolean;
+  lastCheckinDate?: string;
 }
 
 interface AuthContextType {

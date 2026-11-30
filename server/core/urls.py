@@ -24,6 +24,7 @@ urlpatterns = [
     path('checkin/', views.api_submit_checkin, name='api_submit_checkin_alt'),
     path('checkins/', views.api_submit_checkin, name='api_submit_checkin'),
     path('user/update-checkin/', views.api_update_user_checkin, name='api_update_user_checkin'),
+    path('user/checkin-history/', views.api_user_checkin_history, name='api_user_checkin_history'),
     path('interventions/', views.api_interventions, name='api_interventions'),
     path('translate/', views.api_translate, name='api_translate'),
     path('chat/', views.api_chat, name='api_chat'),

@@ -172,6 +172,11 @@ class ApiClient {
     });
   }
 
+  async getUserCheckinHistory(email?: string): Promise<{ history: any[] }> {
+    const query = email ? `?email=${encodeURIComponent(email)}` : '';
+    return this.request(`/user/checkin-history/${query}`);
+  }
+
   // Interventions
   async getInterventions(): Promise<InterventionLogItem[]> {
     return this.request('/interventions/');

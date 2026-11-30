@@ -116,7 +116,7 @@ def api_register(request):
         role=role,
         case_id=case_id,
         has_completed_checkin=False,
-        distress_score=52,
+        distress_score=0,
         next_checkin_time='Tomorrow, 10:30 AM',
     )
 
@@ -465,6 +465,8 @@ def api_submit_checkin(request):
             user = request.user
 
         if user:
+            submission.user = user
+            submission.save()
             user.has_completed_checkin = True
             if submission.distress_score:
                 user.distress_score = submission.distress_score
@@ -472,6 +474,9 @@ def api_submit_checkin(request):
                 user.next_checkin_time = submission.checkin_time
             if user_name:
                 user.name = user_name
+            symptoms = request.data.get('symptoms')
+            if isinstance(symptoms, list):
+                user.symptoms = symptoms
             user.save()
 
             # Create or update PriorityCase in database for Counsellor triage
@@ -547,6 +552,46 @@ def api_update_user_checkin(request):
 
     user.save()
     return Response(UserSerializer(user).data)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def api_user_checkin_history(request):
+    """
+    Returns real chronological check-in submissions for the user to plot on the dashboard chart.
+    """
+    email = request.query_params.get('email', '').strip().lower()
+    user = None
+    if request.user and request.user.is_authenticated:
+        user = request.user
+    elif email:
+        user = User.objects.filter(email__iexact=email).first()
+
+    if not user:
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            key = auth_header.split(' ')[1]
+            try:
+                user = Token.objects.get(key=key).user
+            except Token.DoesNotExist:
+                pass
+
+    if not user:
+        return Response({'history': []})
+
+    submissions = CheckinSubmission.objects.filter(user=user).order_by('created_at')
+    history = []
+    for s in submissions:
+        history.append({
+            'id': s.id,
+            'name': s.created_at.strftime('%b %d'),
+            'date': s.created_at.strftime('%b %d'),
+            'fullDate': s.created_at.strftime('%b %d, %Y at %I:%M %p'),
+            'score': s.distress_score,
+            'feeling': s.feeling,
+            'language': s.language,
+        })
+    return Response({'history': history})
 
 
 @api_view(['GET', 'POST'])

@@ -11,12 +11,34 @@ from .models import (
 
 class UserSerializer(serializers.ModelSerializer):
     hasCompletedCheckin = serializers.BooleanField(source='has_completed_checkin', read_only=True)
-    distressScore = serializers.IntegerField(source='distress_score', read_only=True)
+    distressScore = serializers.SerializerMethodField()
     nextCheckinTime = serializers.CharField(source='next_checkin_time', read_only=True)
+    todayCheckinCompleted = serializers.SerializerMethodField()
+    lastCheckinDate = serializers.SerializerMethodField()
+
+    def get_distressScore(self, obj):
+        if not obj.has_completed_checkin:
+            return None
+        return obj.distress_score
+
+    def get_todayCheckinCompleted(self, obj):
+        from django.utils import timezone
+        today = timezone.now().date()
+        return CheckinSubmission.objects.filter(user=obj, created_at__date=today).exists()
+
+    def get_lastCheckinDate(self, obj):
+        latest = CheckinSubmission.objects.filter(user=obj).order_by('-created_at').first()
+        if latest:
+            return latest.created_at.strftime("%b %d, %Y at %I:%M %p")
+        return None
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'name', 'role', 'case_id', 'hasCompletedCheckin', 'distressScore', 'nextCheckinTime', 'symptoms']
+        fields = [
+            'id', 'username', 'email', 'name', 'role', 'case_id',
+            'hasCompletedCheckin', 'distressScore', 'nextCheckinTime',
+            'symptoms', 'todayCheckinCompleted', 'lastCheckinDate'
+        ]
 
 
 class PriorityCaseSerializer(serializers.ModelSerializer):

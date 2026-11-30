@@ -304,9 +304,9 @@ export default function Home() {
                   Three portals, one support network.
                 </h2>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-xs font-semibold text-[#B45309]">
-                <span>⚗</span>
-                <span>Demo Mode</span>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+                <span className="w-2 h-2 rounded-full bg-teal-600 animate-pulse"></span>
+                <span>Active Role Portals</span>
               </div>
             </div>
 
