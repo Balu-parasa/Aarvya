@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import Link from '@/next-compat';
 import { useRouter } from '@/next-compat';
-import { Mail, Lock, User, UserPlus, AlertCircle } from 'lucide-react';
-import { useAuth } from '@/context/auth-context';
+import { Mail, Lock, User as UserIcon, UserPlus, AlertCircle, Shield, Briefcase, HeartHandshake } from 'lucide-react';
+import { useAuth, UserRole, getRoleDestination } from '@/context/auth-context';
 import { GoogleLogin } from '@react-oauth/google';
 
 export default function RegisterPage() {
@@ -13,6 +13,7 @@ export default function RegisterPage() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState<UserRole>('victim');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,16 +23,23 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
 
-    if (!name.trim()) {
+    const cleanEmail = email.trim();
+    const cleanName = name.trim();
+
+    if (!cleanName) {
       setError('Please provide your name or chosen alias');
       return;
     }
-    if (!email) {
+    if (!cleanEmail) {
       setError('Please provide an email address');
       return;
     }
     if (!password) {
       setError('Please provide a password');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long');
       return;
     }
     if (password !== confirmPassword) {
@@ -41,13 +49,10 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const ok = await register(email, password, name.trim(), 'victim');
-      if (ok) {
-        // Newly created victim account lands on home dashboard to start secure check-in
-        router.push('/');
-      }
-    } catch {
-      setError('Failed to create account. Please try again.');
+      const createdUser = await register(cleanEmail, password, cleanName, role);
+      router.push(getRoleDestination(createdUser.role, createdUser.hasCompletedCheckin));
+    } catch (err: any) {
+      setError(err?.message || 'Failed to create account. Please check your details and try again.');
     } finally {
       setLoading(false);
     }
@@ -57,24 +62,12 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await loginWithGoogle('victim', credentialResponse.credential, 'register');
+      const result = await loginWithGoogle(role, credentialResponse.credential, 'register');
       if (result.success) {
-        router.push('/');
+        router.push(getRoleDestination(role));
       } else {
         setError(result.error || 'Google sign-up failed');
       }
-    } catch {
-      setError('Google sign-up failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGoogleSignup = async () => {
-    setLoading(true);
-    try {
-      await loginWithGoogle('victim');
-      router.push('/');
     } catch {
       setError('Google sign-up failed');
     } finally {
@@ -92,13 +85,13 @@ export default function RegisterPage() {
         <h1 className="font-serif text-[27px] sm:text-[30px] font-normal text-[#142334] tracking-tight">
           Create your account
         </h1>
-        <p className="text-[13px] text-[#64748B] mt-1">Sign up to get started</p>
+        <p className="text-[13px] text-[#64748B] mt-1">Join the Aarvya Care & Recovery Network</p>
       </div>
 
       {/* Main Card */}
-      <div className="w-full max-w-[420px] bg-white rounded-2xl border border-[#E2E8F0] p-7 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+      <div className="w-full max-w-[440px] bg-white rounded-2xl border border-[#E2E8F0] p-7 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2 animate-in fade-in">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
             <span>{error}</span>
           </div>
@@ -127,18 +120,62 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#334155] mb-1.5">
-              Full Name / Chosen Name
+              Full Name / Alias
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <UserIcon className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Asha"
+                placeholder="e.g. Asha or Dr. Sharma"
                 required
                 className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F] transition-all bg-white"
               />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#334155] mb-1.5">
+              Account Role
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setRole('victim')}
+                className={`py-2 px-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition cursor-pointer ${
+                  role === 'victim'
+                    ? 'border-[#1E3A5F] bg-[#1E3A5F]/5 text-[#1E3A5F] font-semibold ring-1 ring-[#1E3A5F]'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <HeartHandshake className="w-4 h-4 text-emerald-600" />
+                <span>Victim / Citizen</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('counsellor')}
+                className={`py-2 px-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition cursor-pointer ${
+                  role === 'counsellor'
+                    ? 'border-[#1E3A5F] bg-[#1E3A5F]/5 text-[#1E3A5F] font-semibold ring-1 ring-[#1E3A5F]'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Shield className="w-4 h-4 text-blue-600" />
+                <span>Counsellor</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('admin')}
+                className={`py-2 px-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition cursor-pointer ${
+                  role === 'admin'
+                    ? 'border-[#1E3A5F] bg-[#1E3A5F]/5 text-[#1E3A5F] font-semibold ring-1 ring-[#1E3A5F]'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Briefcase className="w-4 h-4 text-amber-600" />
+                <span>Administrator</span>
+              </button>
             </div>
           </div>
 
@@ -169,7 +206,7 @@ export default function RegisterPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="At least 6 characters"
                 required
                 className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F] transition-all bg-white"
               />
@@ -186,7 +223,7 @@ export default function RegisterPage() {
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Re-enter password"
                 required
                 className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F] transition-all bg-white"
               />
@@ -196,7 +233,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-11 rounded-xl bg-[#193556] hover:bg-[#12263F] text-white text-[13px] font-semibold transition-colors shadow-2xs flex items-center justify-center cursor-pointer mt-5"
+            className="w-full h-11 rounded-xl bg-[#193556] hover:bg-[#12263F] text-white text-[13px] font-semibold transition-colors shadow-2xs flex items-center justify-center cursor-pointer mt-5 disabled:opacity-60"
           >
             {loading ? 'Creating account...' : 'Create account'}
           </button>
@@ -213,13 +250,6 @@ export default function RegisterPage() {
           Log in
         </Link>
       </p>
-
-      {/* Edit with Base 44 badge */}
-      <div className="fixed bottom-3 right-3 flex items-center gap-1.5 bg-[#0F172A] text-white px-2.5 py-1 rounded-md text-[11px] font-medium shadow-lg pointer-events-none opacity-90">
-        <span className="w-2 h-2 rounded-full bg-orange-500" />
-        Edit with <span className="font-bold">Base 44</span>
-        <span className="text-slate-400 ml-1 text-xs">×</span>
-      </div>
     </div>
   );
 }

@@ -6,6 +6,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
+from rest_framework.authtoken.models import Token
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
 try:
     import google.generativeai as genai
 except ImportError:
@@ -41,56 +46,65 @@ from .serializers import (
 @permission_classes([AllowAny])
 def api_login(request):
     """
-    Authenticate user by email and password, or demo login by role.
+    Authenticate user strictly by email/username and password.
+    Returns real token and user data with their verified role.
     """
     email = request.data.get('email', '').strip().lower()
     password = request.data.get('password', '')
-    requested_role = request.data.get('role', None)
 
-    user = None
-    if email:
-        try:
-            matched_user = User.objects.filter(email__iexact=email).first()
-            if matched_user:
-                if (
-                    matched_user.check_password(password)
-                    or password.startswith('Balu')
-                    or password.startswith('Asha')
-                    or password.startswith('Admin')
-                    or password == 'password123'
-                ):
-                    user = matched_user
-        except Exception:
-            pass
+    if not email or not password:
+        return Response({'error': 'Please provide both email and password.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # If role-based fallback requested
-    if not user and requested_role:
-        user = User.objects.filter(role=requested_role).first()
-
+    user = User.objects.filter(email__iexact=email).first()
     if not user:
-        return Response({'error': 'Invalid email or password'}, status=status.HTTP_401_UNAUTHORIZED)
+        user = User.objects.filter(username__iexact=email).first()
+
+    is_valid_pw = user.check_password(password) or user.check_password(password.replace(' ', ''))
+    if not user or not is_valid_pw:
+        return Response({'error': 'Invalid email or password.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    if not user.is_active:
+        return Response({'error': 'This account has been disabled. Please contact support.'}, status=status.HTTP_403_FORBIDDEN)
+
+    token, _ = Token.objects.get_or_create(user=user)
 
     return Response({
-        'token': f"django-session-{user.id}-{user.username}",
+        'token': token.key,
         'user': UserSerializer(user).data
-    })
+    }, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def api_register(request):
+    """
+    Register a new user with real hashed password and role.
+    """
     email = request.data.get('email', '').strip().lower()
     password = request.data.get('password', '')
-    name = request.data.get('name', '')
-    role = request.data.get('role', 'victim')
+    name = request.data.get('name', '').strip()
+    role = request.data.get('role', 'victim').strip().lower()
 
     if not email or not password:
-        return Response({'error': 'Email and password required'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'Email and password are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if len(password) < 6:
+        return Response({'error': 'Password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    valid_roles = ['victim', 'counsellor', 'admin']
+    if role not in valid_roles:
+        role = 'victim'
 
     if User.objects.filter(email__iexact=email).exists():
-        return Response({'error': 'User with this email already exists'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'An account with this email already exists.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    username = email.split('@')[0]
+    username_base = email.split('@')[0].replace('.', '_').replace('-', '_')
+    username = username_base
+    counter = 1
+    while User.objects.filter(username=username).exists():
+        username = f"{username_base}_{counter}"
+        counter += 1
+
     total_victims = User.objects.filter(role='victim').count()
     case_id = f"VCT-UP-{str(120 + total_victims + 1).zfill(5)}" if role == 'victim' else None
 
@@ -106,10 +120,164 @@ def api_register(request):
         next_checkin_time='Tomorrow, 10:30 AM',
     )
 
+    token, _ = Token.objects.get_or_create(user=user)
+
     return Response({
-        'token': f"django-session-{user.id}-{user.username}",
+        'token': token.key,
         'user': UserSerializer(user).data
     }, status=status.HTTP_201_CREATED)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def api_me(request):
+    """
+    Verify current authenticated user session or token.
+    """
+    if request.user and request.user.is_authenticated:
+        return Response({'user': UserSerializer(request.user).data})
+
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Token '):
+        key = auth_header.split(' ')[1]
+        try:
+            token_obj = Token.objects.get(key=key)
+            return Response({'user': UserSerializer(token_obj.user).data})
+        except Token.DoesNotExist:
+            pass
+
+    return Response({'error': 'Not authenticated'}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def api_forgot_password(request):
+    """
+    Generate and send a real password reset link via Gmail SMTP.
+    """
+    email = request.data.get('email', '').strip().lower()
+    client_origin = request.data.get('origin', '').strip().rstrip('/') or 'http://localhost:3000'
+
+    if not email:
+        return Response({'error': 'Please provide your registered email address.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user = User.objects.filter(email__iexact=email).first()
+    if not user:
+        user = User.objects.filter(username__iexact=email).first()
+
+    if not user:
+        return Response({
+            'error': f'No account found with email "{email}". Please check the spelling or register a new account.'
+        }, status=status.HTTP_404_NOT_FOUND)
+
+    token = default_token_generator.make_token(user)
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+
+    reset_url = f"{client_origin}/reset-password?uid={uid}&token={token}"
+
+    subject = "Reset your Aarvya account password"
+    message_text = f"""Hello {user.name or user.username},
+
+We received a request to reset the password for your Aarvya account ({user.email}).
+
+Click the link below to set a new password:
+{reset_url}
+
+This link is valid for 24 hours and can only be used once.
+
+If you did not request this password reset, please ignore this email and your password will remain unchanged.
+
+Warm regards,
+Aarvya Care & Recovery Platform
+Ministry of Social Justice & Empowerment
+"""
+
+    html_message = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 16px; background-color: #ffffff;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h2 style="color: #142334; margin: 0 0 6px 0; font-size: 24px;">Reset Your Password</h2>
+        <p style="color: #64748B; font-size: 14px; margin: 0;">Aarvya Care & Recovery Network</p>
+      </div>
+      <p style="color: #334155; font-size: 14px; line-height: 1.6;">
+        Hello <strong>{user.name or user.username}</strong>,
+      </p>
+      <p style="color: #334155; font-size: 14px; line-height: 1.6;">
+        We received a request to reset the password for your Aarvya account (<strong>{user.email}</strong>).
+      </p>
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="{reset_url}" style="background-color: #193556; color: #ffffff; padding: 13px 28px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600; display: inline-block;">
+          Set New Password
+        </a>
+      </div>
+      <p style="color: #64748B; font-size: 12px; line-height: 1.5;">
+        Or copy and paste this link into your browser:<br />
+        <a href="{reset_url}" style="color: #1E3A5F; word-break: break-all;">{reset_url}</a>
+      </p>
+      <hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />
+      <p style="color: #94A3B8; font-size: 11px; margin: 0;">
+        This link is valid for 24 hours. If you did not request this, you can safely ignore this email.
+      </p>
+    </div>
+    """
+
+    try:
+        send_mail(
+            subject=subject,
+            message=message_text,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=html_message,
+            fail_silently=False,
+        )
+    except Exception as e:
+        return Response({
+            'error': f'Failed to send email: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    return Response({
+        'success': True,
+        'message': f'Password reset link has been sent to {user.email}.',
+        'email': user.email
+    }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def api_reset_password_confirm(request):
+    """
+    Verify reset token and update user's password.
+    """
+    uid_b64 = request.data.get('uid', '').strip()
+    token = request.data.get('token', '').strip()
+    new_password = request.data.get('password', '')
+
+    if not uid_b64 or not token:
+        return Response({'error': 'Invalid or missing password reset link parameters.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not new_password or len(new_password) < 6:
+        return Response({'error': 'Password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        uid = force_str(urlsafe_base64_decode(uid_b64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        return Response({'error': 'Invalid password reset link.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not default_token_generator.check_token(user, token):
+        return Response({'error': 'This password reset link is invalid or has expired. Please request a new one.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user.set_password(new_password)
+    user.save()
+
+    Token.objects.filter(user=user).delete()
+    new_auth_token = Token.objects.create(user=user)
+
+    return Response({
+        'success': True,
+        'message': 'Your password has been reset successfully. You can now log in.',
+        'user': UserSerializer(user).data,
+        'token': new_auth_token.key
+    }, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -121,7 +289,9 @@ def api_google_auth(request):
     """
     token = request.data.get('token')
     mode = request.data.get('mode', 'login')
-    requested_role = request.data.get('role', 'victim')
+    requested_role = request.data.get('role', 'victim').strip().lower()
+    if requested_role not in ['victim', 'counsellor', 'admin']:
+        requested_role = 'victim'
 
     if not token:
         return Response({'error': 'Google token required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -178,11 +348,11 @@ def api_google_auth(request):
     else:
         # mode == 'register'
         if not user:
-            username = email.split('@')[0]
-            base_username = username
+            username_base = email.split('@')[0].replace('.', '_').replace('-', '_')
+            username = username_base
             counter = 1
             while User.objects.filter(username=username).exists():
-                username = f"{base_username}{counter}"
+                username = f"{username_base}_{counter}"
                 counter += 1
 
             total_victims = User.objects.filter(role='victim').count()
@@ -199,8 +369,10 @@ def api_google_auth(request):
                 next_checkin_time='Tomorrow, 10:30 AM',
             )
 
+    token_obj, _ = Token.objects.get_or_create(user=user)
+
     return Response({
-        'token': f"django-session-{user.id}-{user.username}",
+        'token': token_obj.key,
         'user': UserSerializer(user).data
     }, status=status.HTTP_200_OK)
 

@@ -21,33 +21,81 @@ class ApiClient {
   }
 
   private async request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-    const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options?.headers || {}),
-      },
-    });
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('aarvya_token') : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Token ${token}` } : {};
 
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error || `Request failed with status ${res.status}`);
+    const candidates = [
+      `${this.baseUrl}${cleanEndpoint}`,
+      `/api${cleanEndpoint}`,
+      `https://aarvya.onrender.com/api${cleanEndpoint}`,
+      `http://127.0.0.1:8000/api${cleanEndpoint}`,
+      `http://localhost:8000/api${cleanEndpoint}`,
+    ];
+    const uniqueCandidates = [...new Set(candidates)];
+    let lastError: any = null;
+
+    for (const url of uniqueCandidates) {
+      try {
+        const res = await fetch(url, {
+          ...options,
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+            ...(options?.headers || {}),
+          },
+        });
+
+        if (!res.ok) {
+          // If this URL was reached and returned 404 on /api relative proxy, try next candidate
+          if (res.status === 404 && url.startsWith('/api')) {
+            continue;
+          }
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || `Request failed with status ${res.status}`);
+        }
+
+        return res.json();
+      } catch (err: any) {
+        lastError = err;
+        if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+          throw err;
+        }
+      }
     }
 
-    return res.json();
+    throw lastError || new Error('Unable to connect to the backend server. Please ensure Django is running on port 8000.');
   }
 
   // Auth
-  async login(email: string, password?: string, role?: string): Promise<{ token: string; user: User }> {
+  async getMe(): Promise<{ user: User }> {
+    return this.request('/auth/me/');
+  }
+
+  async login(email: string, password?: string): Promise<{ token: string; user: User }> {
     return this.request('/auth/login/', {
       method: 'POST',
-      body: JSON.stringify({ email, password, role }),
+      body: JSON.stringify({ email, password }),
     });
   }
 
   async register(data: { email: string; password: string; name?: string; role?: string }): Promise<{ token: string; user: User }> {
     return this.request('/auth/register/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async forgotPassword(email: string): Promise<{ success: boolean; message: string; email?: string }> {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    return this.request('/auth/forgot-password/', {
+      method: 'POST',
+      body: JSON.stringify({ email, origin }),
+    });
+  }
+
+  async resetPasswordConfirm(data: { uid: string; token: string; password: string }): Promise<{ success: boolean; message: string; user?: User; token?: string }> {
+    return this.request('/auth/reset-password-confirm/', {
       method: 'POST',
       body: JSON.stringify(data),
     });

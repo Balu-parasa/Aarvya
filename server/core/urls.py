@@ -6,6 +6,9 @@ urlpatterns = [
     path('auth/login/', views.api_login, name='api_login'),
     path('auth/register/', views.api_register, name='api_register'),
     path('auth/google/', views.api_google_auth, name='api_google_auth'),
+    path('auth/me/', views.api_me, name='api_me'),
+    path('auth/forgot-password/', views.api_forgot_password, name='api_forgot_password'),
+    path('auth/reset-password-confirm/', views.api_reset_password_confirm, name='api_reset_password_confirm'),
 
     # Cases & Alerts
     path('cases/', views.api_cases, name='api_cases'),

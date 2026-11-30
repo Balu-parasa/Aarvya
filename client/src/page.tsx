@@ -97,23 +97,29 @@ export default function Home() {
                 </p>
 
                 <div className="pt-2 flex flex-col sm:flex-row gap-3.5">
-                  {user?.hasCompletedCheckin ? (
-                    <Link
-                      href="/victim"
-                      className="inline-flex items-center justify-center gap-2.5 h-13 px-8 rounded-full bg-[#1E3A5F] hover:bg-[#152a45] text-white font-medium text-sm shadow-sm transition group"
-                    >
-                      <span>{isHindi ? 'डैशबोर्ड पर जाएं' : 'Dashboard'}</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </Link>
-                  ) : (
-                    <Link
-                      href="/onboarding"
-                      className="inline-flex items-center justify-center gap-2.5 h-13 px-8 rounded-full bg-[#1E3A5F] hover:bg-[#152a45] text-white font-medium text-sm shadow-sm transition group"
-                    >
-                      <span>{isHindi ? 'सुरक्षित चेक-इन शुरू करें' : 'Start secure check-in'}</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </Link>
-                  )}
+                  <Link
+                    href={
+                      user?.role === 'counsellor'
+                        ? '/counsellor'
+                        : user?.role === 'admin'
+                        ? '/admin'
+                        : user?.hasCompletedCheckin
+                        ? '/victim'
+                        : '/onboarding'
+                    }
+                    className="inline-flex items-center justify-center gap-2.5 h-13 px-8 rounded-full bg-[#1E3A5F] hover:bg-[#152a45] text-white font-medium text-sm shadow-sm transition group"
+                  >
+                    <span>
+                      {user?.role === 'counsellor'
+                        ? isHindi ? 'काउंसलर पोर्टल' : 'Counsellor Portal'
+                        : user?.role === 'admin'
+                        ? isHindi ? 'प्रशासन पोर्टल' : 'Admin Portal'
+                        : user?.hasCompletedCheckin
+                        ? isHindi ? 'डैशबोर्ड पर जाएं' : 'Dashboard'
+                        : isHindi ? 'सुरक्षित चेक-इन शुरू करें' : 'Start secure check-in'}
+                    </span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </Link>
 
                   <Link
                     href="#privacy-by-design"

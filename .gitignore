@@ -35,3 +35,13 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Audit & scratch scripts
+audit_*.py
+measure_pages.py
+find_page_breaks.py
+render_corrected_dfds.py
+build_submission_docx.py
+generate_dfd_images.py
+generate_ppt.py
+extracted_screenshots/

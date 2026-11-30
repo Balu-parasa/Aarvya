@@ -22,8 +22,7 @@ import AarvyaLogo from '@/components/ui/aarvya-logo';
 import { api } from '@/lib/api';
 
 export default function AdminPage() {
-  const { setRole } = useAuth();
-  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const { logout } = useAuth();
 
   const [pipeline, setPipeline] = useState([
     {
@@ -177,11 +176,11 @@ export default function AdminPage() {
 
           <div className="p-4 border-t border-slate-100">
             <button
-              onClick={() => setRoleModalOpen(true)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition cursor-pointer"
+              onClick={() => logout()}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Switch role</span>
+              <span>Sign out</span>
             </button>
           </div>
         </aside>
@@ -301,48 +300,6 @@ export default function AdminPage() {
             </div>
           </main>
         </div>
-
-        {/* Switch Role Modal */}
-        {roleModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-slate-200">
-              <h3 className="text-base font-bold text-[#142334] mb-2">Switch Active Portal</h3>
-              <p className="text-xs text-slate-500 mb-4">Choose one of the 3 active roles:</p>
-              <div className="space-y-2">
-                <Link
-                  href="/victim"
-                  onClick={() => setRole('victim')}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800"
-                >
-                  <Users className="w-4 h-4 text-emerald-600" />
-                  <span>Victim Portal</span>
-                </Link>
-                <Link
-                  href="/counsellor"
-                  onClick={() => setRole('counsellor')}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-800"
-                >
-                  <Shield className="w-4 h-4 text-blue-600" />
-                  <span>Counsellor Portal</span>
-                </Link>
-                <Link
-                  href="/admin"
-                  onClick={() => setRole('admin')}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-slate-900 text-white text-xs font-semibold"
-                >
-                  <Briefcase className="w-4 h-4 text-amber-400" />
-                  <span>Admin & Rehabilitation Portal</span>
-                </Link>
-              </div>
-              <button
-                onClick={() => setRoleModalOpen(false)}
-                className="w-full mt-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </AuthGuard>
   );

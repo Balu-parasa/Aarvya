@@ -4,10 +4,11 @@ import React, { useState, useEffect } from 'react';
 import Link from '@/next-compat';
 import { useRouter } from '@/next-compat';
 import { Mail, Lock, LogIn, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
-import { useAuth, UserRole } from '@/context/auth-context';
+import { useAuth, getRoleDestination } from '@/context/auth-context';
 import { useIsMounted } from '@/hooks/use-is-mounted';
 import AarvyaLogo from '@/components/ui/aarvya-logo';
 import { GoogleLogin } from '@react-oauth/google';
+import { api } from '@/lib/api';
 
 export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => void } = {}) {
   const router = useRouter();
@@ -20,61 +21,54 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
     return 'login';
   });
 
-  const [roleParam] = useState<UserRole | null>(() => {
-    if (typeof window !== 'undefined') {
-      const sp = new URLSearchParams(window.location.search);
-      return sp.get('role') as UserRole | null;
-    }
-    return null;
-  });
-  const [email, setEmail] = useState('baluparasa239@gmail.com');
-  const [password, setPassword] = useState('Balu@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { login, loginWithGoogle, isAuthenticated } = useAuth();
+  const { login, loginWithGoogle, isAuthenticated, user } = useAuth();
   const isMounted = useIsMounted();
 
   useEffect(() => {
-    if (isMounted && isAuthenticated && !onLoginSuccess) {
-      router.push('/');
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const urlUid = sp.get('uid');
+      const urlToken = sp.get('token');
+      if (urlUid && urlToken) {
+        router.push(`/reset-password?uid=${encodeURIComponent(urlUid)}&token=${encodeURIComponent(urlToken)}`);
+        return;
+      }
     }
-  }, [isMounted, isAuthenticated, onLoginSuccess, router]);
-
-  const getRoleDestination = (role: UserRole) => {
-    switch (role) {
-      case 'victim':
-        return '/victim';
-      case 'admin':
-        return '/admin';
-      case 'counsellor':
-      default:
-        return '/counsellor';
+    if (isMounted && isAuthenticated && user && !onLoginSuccess) {
+      router.push(getRoleDestination(user.role, user.hasCompletedCheckin));
     }
-  };
+  }, [isMounted, isAuthenticated, user, onLoginSuccess, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!email) {
-      setError('Please enter your email');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Please enter your email address');
       return;
     }
+    if (!password) {
+      setError('Please enter your password');
+      return;
+    }
+
     setLoading(true);
     try {
-      const success = await login(email, password, roleParam || undefined);
-      if (success) {
-        if (onLoginSuccess) {
-          onLoginSuccess();
-        } else {
-          // Find assigned role or target
-          const targetRole = roleParam || (email.includes('asha') ? 'victim' : email.includes('admin') ? 'admin' : 'counsellor');
-          router.push(getRoleDestination(targetRole));
-        }
+      const loggedUser = await login(cleanEmail, password);
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      } else {
+        router.push(getRoleDestination(loggedUser.role, loggedUser.hasCompletedCheckin));
       }
-    } catch {
-      setError('Login failed. Please check your credentials.');
+    } catch (err: any) {
+      setError(err?.message || 'Invalid email or password.');
     } finally {
       setLoading(false);
     }
@@ -84,13 +78,12 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
     setLoading(true);
     setError(null);
     try {
-      const targetRole = roleParam || 'victim';
-      const result = await loginWithGoogle(targetRole, credentialResponse.credential, 'login');
+      const result = await loginWithGoogle('victim', credentialResponse.credential, 'login');
       if (result.success) {
         if (onLoginSuccess) {
           onLoginSuccess();
         } else {
-          router.push(getRoleDestination(targetRole));
+          router.push('/victim');
         }
       } else if (result.notFound) {
         setError('No account exists with this Google account. Please create an account first.');
@@ -98,56 +91,26 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
         setError(result.error || 'Google login failed');
       }
     } catch {
-      setError('Google authentication failed');
+      setError('Google authentication failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setLoading(true);
-    try {
-      const targetRole = roleParam || 'counsellor';
-      await loginWithGoogle(targetRole);
-      if (onLoginSuccess) {
-        onLoginSuccess();
-      } else {
-        router.push(getRoleDestination(targetRole));
-      }
-    } catch {
-      setError('Google authentication failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleReset = (e: React.FormEvent) => {
+  const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
-      setError('Please enter your email address');
+    setError(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setError('Please enter your registered email address');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setResetSent(true);
-    }, 600);
-  };
-
-  const applyDemo = async (demoEmail: string, demoPass: string, demoRole: UserRole) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    setError(null);
-    setLoading(true);
     try {
-      const success = await login(demoEmail, demoPass, demoRole);
-      if (success) {
-        if (onLoginSuccess) {
-          onLoginSuccess();
-        } else {
-          router.push(getRoleDestination(demoRole));
-        }
-      }
+      await api.forgotPassword(cleanEmail);
+      setResetSent(true);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to send password reset email. Please check the address.');
     } finally {
       setLoading(false);
     }
@@ -164,7 +127,7 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
           {mode === 'login' ? 'Welcome to Aarvya' : 'Reset password'}
         </h1>
         <p className="text-[13px] text-[#64748B] mt-1">
-          {mode === 'login' ? 'Log in to your account' : "We'll send you a link to reset it"}
+          {mode === 'login' ? 'Log in with your verified credentials' : "We'll send you instructions to reset your password"}
         </p>
       </div>
 
@@ -212,7 +175,7 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[#334155] mb-1.5">
-                  Email
+                  Email address
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -220,8 +183,9 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder="name@aarvya.gov.in"
                     required
+                    autoComplete="email"
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F] transition-all bg-white"
                   />
                 </div>
@@ -250,8 +214,9 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     required
+                    autoComplete="current-password"
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1E3A5F] focus:ring-1 focus:ring-[#1E3A5F] transition-all bg-white"
                   />
                 </div>
@@ -260,9 +225,9 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 rounded-xl bg-[#193556] hover:bg-[#12263F] text-white text-[13px] font-semibold transition-colors shadow-2xs flex items-center justify-center cursor-pointer mt-5"
+                className="w-full h-11 rounded-xl bg-[#193556] hover:bg-[#12263F] text-white text-[13px] font-semibold transition-colors shadow-2xs flex items-center justify-center cursor-pointer mt-5 disabled:opacity-60"
               >
-                {loading ? 'Logging in...' : 'Log in'}
+                {loading ? 'Authenticating...' : 'Log in'}
               </button>
             </form>
           </>
@@ -349,45 +314,6 @@ export default function LoginPage({ onLoginSuccess }: { onLoginSuccess?: () => v
             Back to log in
           </button>
         )}
-      </div>
-
-      {/* Quick Demo Roles */}
-      <div className="w-full max-w-[420px] mt-6 pt-5 border-t border-[#E2E8F0]/70 text-center">
-        <p className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider mb-2.5">
-          Quick Portals
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-          <button
-            type="button"
-            onClick={() => applyDemo('asha@aarvya.gov.in', 'Asha@123', 'victim')}
-            className={`px-3 py-1.5 rounded-lg border font-medium transition-all cursor-pointer ${email === 'asha@aarvya.gov.in' || email === 'asha@sahaaya.gov.in'
-              ? 'bg-[#193556] text-white border-[#193556] shadow-xs'
-              : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50'
-              }`}
-          >
-            Victim (Asha)
-          </button>
-          <button
-            type="button"
-            onClick={() => applyDemo('baluparasa239@gmail.com', 'Balu@123', 'counsellor')}
-            className={`px-3 py-1.5 rounded-lg border font-medium transition-all cursor-pointer ${email === 'baluparasa239@gmail.com'
-              ? 'bg-[#193556] text-white border-[#193556] shadow-xs'
-              : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50'
-              }`}
-          >
-            Counsellor (Balu)
-          </button>
-          <button
-            type="button"
-            onClick={() => applyDemo('admin@aarvya.gov.in', 'Admin@123', 'admin')}
-            className={`px-3 py-1.5 rounded-lg border font-medium transition-all cursor-pointer ${email === 'admin@aarvya.gov.in' || email === 'admin@sahaaya.gov.in'
-              ? 'bg-[#193556] text-white border-[#193556] shadow-xs'
-              : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50'
-              }`}
-          >
-            Admin
-          </button>
-        </div>
       </div>
     </div>
   );
