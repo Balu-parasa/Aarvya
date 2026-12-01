@@ -72,7 +72,7 @@ const DICTIONARY: Record<string, string> = {
 
 export default function VictimPortal() {
   const { user, updateUser } = useAuth();
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const [sosModalOpen, setSosModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
 
@@ -137,7 +137,15 @@ export default function VictimPortal() {
     }));
   }, [checkinHistory, distressScore, isAssessed]);
 
-  // Daily checkin form state
+  // Daily checkin form state (3-step wizard: 1. Language, 2. Tools, 3. Assessment)
+  const [dailyStep, setDailyStep] = useState<1 | 2 | 3>(1);
+  const [dailyTools, setDailyTools] = useState({
+    textChat: true,
+    voiceCalls: true,
+    cameraCheck: false,
+    medicationReminder: false,
+    smsReminders: true,
+  });
   const [dailyFeeling, setDailyFeeling] = useState<string>('Okay');
   const [dailySymptoms, setDailySymptoms] = useState<string[]>([]);
   const [courtStress, setCourtStress] = useState<boolean>(false);
@@ -183,12 +191,12 @@ export default function VictimPortal() {
         distress_score: previewScore,
         symptoms: dailySymptoms,
         checkin_time: `Today at ${timeStr}`,
-        language: 'English',
-        text_consent: true,
-        voice_consent: true,
-        camera_consent: false,
-        medication_consent: false,
-        sms_consent: true,
+        language: language,
+        text_consent: dailyTools.textChat,
+        voice_consent: dailyTools.voiceCalls,
+        camera_consent: dailyTools.cameraCheck,
+        medication_consent: dailyTools.medicationReminder,
+        sms_consent: dailyTools.smsReminders,
       });
 
       setDistressScore(previewScore);
@@ -205,6 +213,7 @@ export default function VictimPortal() {
       setDailySuccess(true);
       setTimeout(() => {
         setDailySuccess(false);
+        setDailyStep(1);
         setActiveModal(null);
         setScoreNotice({
           text: `Today's check-in recorded! Real-time score: ${previewScore}/100`,
@@ -931,7 +940,7 @@ export default function VictimPortal() {
 
         {/* ================= MODALS FOR 13 ACTIONS ================= */}
 
-        {/* 0. Daily Wellness Check-in Modal */}
+        {/* 0. Daily Wellness Check-in Modal (3-Step Wizard: Language -> Tools -> Assessment) */}
         {activeModal === 'daily-checkin' && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
             <div className="w-full max-w-xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-y-auto">
@@ -942,12 +951,17 @@ export default function VictimPortal() {
                     <HeartPulse className="w-5 h-5 text-teal-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900">Daily Wellness Check-in</h3>
-                    <p className="text-xs text-slate-500">Record today's emotional state & physical symptoms</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600 block">
+                      {dailyStep === 1 ? t('modal.checkin.step1') : dailyStep === 2 ? t('modal.checkin.step2') : t('modal.checkin.step3')}
+                    </span>
+                    <h3 className="text-lg font-bold text-slate-900">{t('modal.checkin.title')}</h3>
                   </div>
                 </div>
                 <button
-                  onClick={() => setActiveModal(null)}
+                  onClick={() => {
+                    setDailyStep(1);
+                    setActiveModal(null);
+                  }}
                   className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-full cursor-pointer transition"
                 >
                   <X className="w-5 h-5" />
@@ -959,17 +973,129 @@ export default function VictimPortal() {
                   <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 animate-bounce">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
-                  <h4 className="text-xl font-bold text-slate-900">Check-in Saved!</h4>
+                  <h4 className="text-xl font-bold text-slate-900">{t('modal.checkin.saved')}</h4>
                   <p className="text-sm text-slate-500 mt-1 max-w-sm">
-                    Your real-time distress score is <strong className="text-teal-700">{previewScore} / 100</strong>. Your care dashboard and trend trajectory have been updated.
+                    {previewScore} / 100
                   </p>
                 </div>
+              ) : dailyStep === 1 ? (
+                /* STEP 1: LANGUAGE SELECTION */
+                <div className="space-y-6 py-5">
+                  <div>
+                    <h4 className="text-base font-bold text-slate-900">{t('modal.checkin.lang_title')}</h4>
+                    <p className="text-xs text-slate-500 mt-1">{t('onb.step1.desc')}</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { value: 'English' as const, native: 'English', sub: 'English' },
+                      { value: 'Hindi' as const, native: 'हिंदी', sub: 'Hindi' },
+                      { value: 'Telugu' as const, native: 'తెలుగు', sub: 'Telugu' },
+                    ].map((langOpt) => (
+                      <button
+                        key={langOpt.value}
+                        type="button"
+                        onClick={() => setLanguage(langOpt.value)}
+                        className={`p-5 rounded-2xl text-left transition cursor-pointer ${
+                          language === langOpt.value
+                            ? 'bg-teal-50/70 border-2 border-teal-600 shadow-sm'
+                            : 'bg-white border border-slate-200 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="text-xl font-serif text-slate-900">{langOpt.native}</div>
+                        <div className="text-xs text-slate-500 mt-1">{langOpt.sub}</div>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDailyStep(1);
+                        setActiveModal(null);
+                      }}
+                      className="px-4 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
+                    >
+                      {t('modal.checkin.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDailyStep(2)}
+                      className="px-6 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
+                    >
+                      {t('modal.checkin.next')} →
+                    </button>
+                  </div>
+                </div>
+              ) : dailyStep === 2 ? (
+                /* STEP 2: SUPPORT TOOLS & PREFERENCES */
+                <div className="space-y-5 py-5">
+                  <div>
+                    <h4 className="text-base font-bold text-slate-900">{t('modal.checkin.tools_title')}</h4>
+                    <p className="text-xs text-slate-500 mt-1">{t('modal.checkin.tools_desc')}</p>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {[
+                      { key: 'textChat' as const, title: t('onb.consent.text'), desc: t('onb.consent.text.desc') },
+                      { key: 'voiceCalls' as const, title: t('onb.consent.voice'), desc: t('onb.consent.voice.desc') },
+                      { key: 'cameraCheck' as const, title: t('onb.consent.camera'), desc: t('onb.consent.camera.desc') },
+                      { key: 'medicationReminder' as const, title: t('onb.consent.med'), desc: t('onb.consent.med.desc') },
+                      { key: 'smsReminders' as const, title: t('onb.consent.sms'), desc: t('onb.consent.sms.desc') },
+                    ].map((tool) => {
+                      const active = dailyTools[tool.key];
+                      return (
+                        <button
+                          key={tool.key}
+                          type="button"
+                          onClick={() => setDailyTools((prev) => ({ ...prev, [tool.key]: !prev[tool.key] }))}
+                          className={`w-full p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+                            active
+                              ? 'bg-teal-50/60 border-teal-400'
+                              : 'bg-white border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-slate-900">{tool.title}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">{tool.desc}</div>
+                          </div>
+                          <div
+                            className={`w-10 h-5 rounded-full transition-colors flex items-center px-0.5 shrink-0 ${
+                              active ? 'bg-teal-600 justify-end' : 'bg-slate-300 justify-start'
+                            }`}
+                          >
+                            <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-between gap-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setDailyStep(1)}
+                      className="px-4 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
+                    >
+                      ← {t('modal.checkin.back')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDailyStep(3)}
+                      className="px-6 py-2.5 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
+                    >
+                      {t('modal.checkin.next')} →
+                    </button>
+                  </div>
+                </div>
               ) : (
+                /* STEP 3: DAILY ASSESSMENT (FEELINGS, SYMPTOMS, COURT HEARING) */
                 <div className="space-y-6 py-4">
                   {/* Step 1: Overall feeling */}
                   <div>
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
-                      1. How are you feeling right now?
+                      {t('modal.checkin.q1')}
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {dailyFeelings.map((f) => (
@@ -984,12 +1110,11 @@ export default function VictimPortal() {
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-900">{f.label}</span>
+                            <span className="text-xs font-bold text-slate-900">{t(`onb.feeling.${f.key}`)}</span>
                             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                              Base: {f.baseScore}
+                              {f.baseScore}
                             </span>
                           </div>
-                          <span className="text-[11px] text-slate-500">{f.desc}</span>
                         </button>
                       ))}
                     </div>
@@ -999,9 +1124,9 @@ export default function VictimPortal() {
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        2. Physical symptoms experienced today
+                        {t('modal.checkin.q2')}
                       </label>
-                      <span className="text-[11px] text-slate-400">Select all that apply</span>
+                      <span className="text-[11px] text-slate-400">{t('modal.checkin.q2_hint')}</span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {availableCheckinSymptoms.map((sym) => {
@@ -1036,20 +1161,20 @@ export default function VictimPortal() {
                     <div className="flex items-center gap-2.5">
                       <Calendar className="w-5 h-5 text-indigo-600 shrink-0" />
                       <div>
-                        <span className="text-xs font-bold text-slate-800 block">Upcoming Court Hearing</span>
-                        <span className="text-[11px] text-slate-500">Do you have a legal hearing or court appointment this week?</span>
+                        <span className="text-xs font-bold text-slate-800 block">{t('modal.checkin.court_title')}</span>
+                        <span className="text-[11px] text-slate-500">{t('modal.checkin.court_desc')}</span>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setCourtStress(!courtStress)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                         courtStress
                           ? 'bg-indigo-600 text-white shadow-xs'
                           : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      {courtStress ? 'Yes (+7)' : 'No'}
+                      {courtStress ? t('modal.checkin.yes') : t('modal.checkin.no')}
                     </button>
                   </div>
 
@@ -1057,10 +1182,10 @@ export default function VictimPortal() {
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-[#122842] text-white flex items-center justify-between shadow-xs">
                     <div>
                       <span className="text-[10px] font-mono tracking-wider uppercase text-teal-400 block font-bold">
-                        REAL-TIME SCORE CALIBRATION
+                        {t('modal.checkin.preview')}
                       </span>
                       <span className="text-xs text-slate-300 mt-0.5 block">
-                        Calculated from emotional state + {dailySymptoms.length} symptom{dailySymptoms.length !== 1 ? 's' : ''}
+                        {dailySymptoms.length} symptoms
                       </span>
                     </div>
                     <div className="flex items-baseline gap-1 bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/15">
@@ -1070,13 +1195,13 @@ export default function VictimPortal() {
                   </div>
 
                   {/* Submit Button */}
-                  <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                  <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
                     <button
                       type="button"
-                      onClick={() => setActiveModal(null)}
+                      onClick={() => setDailyStep(2)}
                       className="px-4 py-2.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
                     >
-                      Cancel
+                      ← {t('modal.checkin.back')}
                     </button>
                     <button
                       type="button"
@@ -1087,12 +1212,12 @@ export default function VictimPortal() {
                       {dailySubmitting ? (
                         <>
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Saving Check-in...</span>
+                          <span>{t('modal.checkin.saving')}</span>
                         </>
                       ) : (
                         <>
                           <CheckCircle className="w-3.5 h-3.5" />
-                          <span>Submit Today's Check-in</span>
+                          <span>{t('modal.checkin.submit')}</span>
                         </>
                       )}
                     </button>
