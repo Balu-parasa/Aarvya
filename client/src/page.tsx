@@ -68,6 +68,7 @@ export default function Home() {
 
   const isHindi = currentLang === 'Hindi';
   const isTelugu = currentLang === 'Telugu';
+  const tr = (en: string, hi: string, te: string) => (isHindi ? hi : isTelugu ? te : en);
 
   if (!isMounted || !isAuthenticated) {
     return <LoginPage onLoginSuccess={() => {}} />;
@@ -224,17 +225,27 @@ export default function Home() {
         <section className="py-16 bg-[#F8FAFC]">
           <div className="container mx-auto px-4 max-w-7xl">
             <div className="mb-8">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">HOW IT WORKS</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">
+                {tr('HOW IT WORKS', 'यह कैसे काम करता है', 'ఇది ఎలా పనిచేస్తుంది')}
+              </span>
               <h2 className="text-3xl sm:text-4xl font-serif font-normal text-[#142334] mt-1.5">
-                Gentle, regular check-ins. Real people when it matters.
+                {tr(
+                  'Gentle, regular check-ins. Real people when it matters.',
+                  'सौम्य, नियमित चेक-इन। जब ज़रूरत हो तब वास्तविक मानवीय सहायता।',
+                  'సున్నితమైన, క్రమమైన చెక్-ఇన్‌లు. అవసరమైనప్పుడు నిజమైన వ్యక్తుల సహాయం.'
+                )}
               </h2>
             </div>
 
-            {/* Disclaimer Banner Matching Base44 */}
+            {/* Disclaimer Banner */}
             <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] p-4 flex items-center gap-3">
               <AlertCircle className="w-5 h-5 text-amber-700 shrink-0" />
               <p className="text-xs sm:text-sm text-amber-900 leading-normal">
-                This platform supports well-being monitoring. It does not provide a medical diagnosis or replace emergency services.
+                {tr(
+                  'This platform supports well-being monitoring. It does not provide a medical diagnosis or replace emergency services.',
+                  'यह मंच स्वास्थ्य निगरानी में सहायता करता है। यह चिकित्सा निदान प्रदान नहीं करता या आपातकालीन सेवाओं का स्थान नहीं लेता।',
+                  'ఈ వేదిక శ్రేయస్సు పర్యవేక్షణకు సహాయపడుతుంది. ఇది వైద్య నిర్ధారణను అందించదు లేదా అత్యవసర సేవలను భర్తీ చేయదు.'
+                )}
               </p>
             </div>
           </div>
@@ -245,16 +256,22 @@ export default function Home() {
           <div className="container mx-auto px-4 max-w-7xl">
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">PRIVACY BY DESIGN</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                  {tr('PRIVACY BY DESIGN', 'गोपनीयता-प्रथम डिज़ाइन', 'గోప్యత-మొదటి డిజైన్')}
+                </span>
                 <h2 className="text-3xl sm:text-4xl font-serif font-normal text-white mt-1.5">
-                  Built around dignity, choice and safety.
+                  {tr(
+                    'Built around dignity, choice and safety.',
+                    'गरिमा, विकल्प और सुरक्षा के इर्द-गिर्द निर्मित।',
+                    'గౌరవం, ఎంపిక మరియు భద్రత చుట్టూ నిర్మించబడింది.'
+                  )}
                 </h2>
               </div>
               <Link
                 href="/privacy"
                 className="mt-4 md:mt-0 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-cyan-300 hover:text-white transition group"
               >
-                <span>Read our safeguards</span>
+                <span>{tr('Read our safeguards', 'हमारे सुरक्षा उपाय पढ़ें', 'మా భద్రతా చర్యలను చదవండి')}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Link>
             </div>
@@ -265,9 +282,15 @@ export default function Home() {
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-cyan-300 mb-4">
                   <Shield className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">Your consent matters</h3>
+                <h3 className="text-sm font-semibold text-white">
+                  {tr('Your consent matters', 'आपकी सहमति मायने रखती है', 'మీ సమ్మతి ముఖ్యం')}
+                </h3>
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  Every feature is opt-in. Pause or withdraw at any time.
+                  {tr(
+                    'Every feature is opt-in. Pause or withdraw at any time.',
+                    'हर सुविधा स्वैच्छिक है। कभी भी रोकें या वापस लें।',
+                    'ప్రతి ఫీచర్ స్వచ్ఛందమైనది. ఎప్పుడైనా ఆపవచ్చు లేదా ఉపసంహరించుకోవచ్చు.'
+                  )}
                 </p>
               </div>
 
@@ -275,9 +298,15 @@ export default function Home() {
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-cyan-300 mb-4">
                   <CameraOff className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">Camera is optional</h3>
+                <h3 className="text-sm font-semibold text-white">
+                  {tr('Camera is optional', 'कैमरा वैकल्पिक है', 'కెమెరా ఐచ్ఛికం')}
+                </h3>
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  Never required. Skip it and still receive full support.
+                  {tr(
+                    'Never required. Skip it and still receive full support.',
+                    'कभी अनिवार्य नहीं। इसे छोड़ें और फिर भी पूरा सहयोग पाएं।',
+                    'ఎప్పుడూ తప్పనిసరి కాదు. దాన్ని దాటవేసినా పూర్తి సహాయం పొందండి.'
+                  )}
                 </p>
               </div>
 
@@ -285,9 +314,15 @@ export default function Home() {
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-cyan-300 mb-4">
                   <Lock className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">Your data is encrypted</h3>
+                <h3 className="text-sm font-semibold text-white">
+                  {tr('Your data is encrypted', 'आपका डेटा एन्क्रिप्टेड है', 'మీ డేటా ఎన్‌క్రిప్ట్ చేయబడింది')}
+                </h3>
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  Protected in transit and at rest, with pseudonymous IDs.
+                  {tr(
+                    'Protected in transit and at rest, with pseudonymous IDs.',
+                    'सुरक्षित और एन्क्रिप्टेड, छद्म आईडी के साथ।',
+                    'రవాణాలో మరియు నిల్వలో రక్షించబడుతుంది, అజ్ఞాత IDలతో.'
+                  )}
                 </p>
               </div>
 
@@ -295,9 +330,15 @@ export default function Home() {
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-cyan-300 mb-4">
                   <UserCheck className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">Trained humans review serious alerts</h3>
+                <h3 className="text-sm font-semibold text-white">
+                  {tr('Trained humans review serious alerts', 'प्रशिक्षित लोग गंभीर अलर्ट की समीक्षा करते हैं', 'శిక్షణ పొందిన వ్యక్తులు తీవ్రమైన అలర్ట్‌లను సమీక్షిస్తారు')}
+                </h3>
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  No automated decision is made about you.
+                  {tr(
+                    'No automated decision is made about you.',
+                    'आपके बारे में कोई स्वचालित निर्णय नहीं लिया जाता।',
+                    'మీ గురించి ఎటువంటి ఆటోమేటెడ్ నిర్ణయం తీసుకోబడదు.'
+                  )}
                 </p>
               </div>
             </div>
@@ -309,20 +350,22 @@ export default function Home() {
           <div className="container mx-auto px-4 max-w-7xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-3">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">EXPLORE PORTALS</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">
+                  {tr('EXPLORE PORTALS', 'पोर्टल देखें', 'పోర్టల్‌లను చూడండి')}
+                </span>
                 <h2 className="text-3xl sm:text-4xl font-serif font-normal text-[#142334] mt-1.5">
-                  Three portals, one support network.
+                  {tr('Three portals, one support network.', 'तीन पोर्टल, एक सहायता नेटवर्क।', 'మూడు పోర్టల్‌లు, ఒకే సహాయ నెట్‌వర్క్.')}
                 </h2>
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
                 <span className="w-2 h-2 rounded-full bg-teal-600 animate-pulse"></span>
-                <span>Active Role Portals</span>
+                <span>{tr('Active Role Portals', 'सक्रिय भूमिका पोर्टल', 'యాక్టివ్ రోల్ పోర్టల్స్')}</span>
               </div>
             </div>
 
             {/* 3 Portal Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* 1. Victim Demo */}
+              {/* 1. Victim Portal */}
               <Link
                 href="/victim"
                 className="p-6 rounded-2xl bg-white border border-[#DBE2EB] shadow-xs hover:shadow-md hover:-translate-y-0.5 transition duration-200 group flex flex-col justify-between"
@@ -336,9 +379,15 @@ export default function Home() {
                       ↗
                     </span>
                   </div>
-                  <h3 className="text-base font-semibold text-[#142334]">Victim portal</h3>
+                  <h3 className="text-base font-semibold text-[#142334]">
+                    {tr('Victim portal', 'पीड़ित पोर्टल', 'బాధితుల పోర్టల్')}
+                  </h3>
                   <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-                    Check-ins, AI chat, translator, games & calming tools
+                    {tr(
+                      'Check-ins, AI chat, translator, games & calming tools',
+                      'चेक-इन, AI चैट, अनुवादक, गेम्स और शांत करने वाले साधन',
+                      'చెక్-ఇన్‌లు, AI చాట్, అనువాదకుడు, ఆటలు & ప్రశాంతత సాధనాలు'
+                    )}
                   </p>
                 </div>
               </Link>
@@ -357,9 +406,15 @@ export default function Home() {
                       ↗
                     </span>
                   </div>
-                  <h3 className="text-base font-semibold text-[#142334]">Counsellor portal</h3>
+                  <h3 className="text-base font-semibold text-[#142334]">
+                    {tr('Counsellor portal', 'काउंसलर पोर्टल', 'కౌన్సిలర్ పోర్టల్')}
+                  </h3>
                   <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-                    Priority cases & explainable alerts
+                    {tr(
+                      'Priority cases & explainable alerts',
+                      'प्राथमिकता वाले मामले और स्पष्ट अलर्ट',
+                      'ప్రాధాన్యత కేసులు & వివరణాత్మక అలర్ట్‌లు'
+                    )}
                   </p>
                 </div>
               </Link>
@@ -378,9 +433,15 @@ export default function Home() {
                       ↗
                     </span>
                   </div>
-                  <h3 className="text-base font-semibold text-[#142334]">Rehabilitation & Admin</h3>
+                  <h3 className="text-base font-semibold text-[#142334]">
+                    {tr('Rehabilitation & Admin', 'पुनर्वास एवं प्रशासन', 'పునరావాసం & అడ్మిన్')}
+                  </h3>
                   <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-                    Vocational training & compensation tracking
+                    {tr(
+                      'Vocational training & compensation tracking',
+                      'व्यावसायिक प्रशिक्षण और मुआवजा ट्रैकिंग',
+                      'వృత్తి శిక్షణ & పరిహారం ట్రాకింగ్'
+                    )}
                   </p>
                 </div>
               </Link>
@@ -393,7 +454,7 @@ export default function Home() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white border border-[#DBE2EB] text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs"
               >
                 <Cpu className="w-4 h-4 text-slate-500" />
-                <span>Technical architecture</span>
+                <span>{tr('Technical architecture', 'तकनीकी वास्तुकला', 'సాంకేతిక నిర్మాణం')}</span>
               </Link>
 
               <Link
@@ -401,7 +462,7 @@ export default function Home() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white border border-[#DBE2EB] text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs"
               >
                 <Lock className="w-4 h-4 text-slate-500" />
-                <span>Privacy & human oversight</span>
+                <span>{tr('Privacy & human oversight', 'गोपनीयता और मानवीय निगरानी', 'గోప్యత & మానవ పర్యవేక్షణ')}</span>
               </Link>
             </div>
           </div>
