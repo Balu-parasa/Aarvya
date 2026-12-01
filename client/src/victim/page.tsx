@@ -151,6 +151,7 @@ export default function VictimPortal() {
   const [courtStress, setCourtStress] = useState<boolean>(false);
   const [dailySubmitting, setDailySubmitting] = useState(false);
   const [dailySuccess, setDailySuccess] = useState(false);
+  const [dailyError, setDailyError] = useState<string | null>(null);
 
   const dailyFeelings = [
     { key: 'Good', baseScore: 22, label: 'Grounded / Calm', desc: 'Feeling balanced, peaceful, and safe' },
@@ -178,15 +179,15 @@ export default function VictimPortal() {
   }, [dailyFeeling, dailySymptoms, courtStress]);
 
   const handleDailyCheckinSubmit = async () => {
-    if (!user?.email) return;
     setDailySubmitting(true);
+    setDailyError(null);
     try {
       const now = new Date();
       const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       await api.submitCheckin({
-        email: user.email,
-        name: user.name || userName,
+        email: user?.email || '',
+        name: user?.name || userName,
         feeling: dailyFeeling,
         distress_score: previewScore,
         symptoms: dailySymptoms,
@@ -223,6 +224,7 @@ export default function VictimPortal() {
       }, 1000);
     } catch (err: any) {
       console.error('Error submitting daily checkin:', err);
+      setDailyError(err?.message || 'Failed to save check-in. Please try again.');
     } finally {
       setDailySubmitting(false);
     }
@@ -1193,6 +1195,13 @@ export default function VictimPortal() {
                       <span className="text-xs text-slate-300 font-medium">/ 100</span>
                     </div>
                   </div>
+
+                  {/* Error Banner */}
+                  {dailyError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                      {dailyError}
+                    </div>
+                  )}
 
                   {/* Submit Button */}
                   <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
