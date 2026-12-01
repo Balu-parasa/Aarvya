@@ -20,14 +20,15 @@ import {
 import TopNavigation from '@/components/layout/top-navigation';
 import AarvyaLogo from '@/components/ui/aarvya-logo';
 import { useAuth } from '@/context/auth-context';
+import { useLanguage } from '@/context/language-context';
 import LoginPage from '@/login/page';
 import { useIsMounted } from '@/hooks/use-is-mounted';
 
 export default function Home() {
   const { isAuthenticated, user } = useAuth();
+  const { language: currentLang } = useLanguage();
   const isMounted = useIsMounted();
   const router = useRouter();
-  const [currentLang, setCurrentLang] = useState('English');
 
   useEffect(() => {
     if (isMounted && !isAuthenticated) {
@@ -55,15 +56,18 @@ export default function Home() {
         ...newMessages,
         {
           sender: 'bot',
-          text: currentLang.startsWith('हिंदी')
+          text: isHindi
             ? 'आपकी भावनाएं पूरी तरह से मान्य हैं। हमारी काउंसलर टीम आपकी मदद के लिए उपस्थित है।'
+            : isTelugu
+            ? 'మీ భావాలు పూర్తిగా అర్థమవుతున్నాయి. మా కౌన్సిలర్ బృందం మీకు సహాయం చేయడానికి ఇక్కడ ఉంది.'
             : 'It takes courage to express that. You are in a safe space and our counsellor team is here for you.',
         },
       ]);
     }, 700);
   };
 
-  const isHindi = currentLang.startsWith('हिंदी');
+  const isHindi = currentLang === 'Hindi';
+  const isTelugu = currentLang === 'Telugu';
 
   if (!isMounted || !isAuthenticated) {
     return <LoginPage onLoginSuccess={() => {}} />;
@@ -71,7 +75,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFC] text-[#142334] font-sans">
-      <TopNavigation language={currentLang} onLanguageChange={(l) => setCurrentLang(l)} />
+      <TopNavigation />
 
       <main className="flex-1">
         {/* ===================== HERO SECTION ===================== */}
@@ -87,12 +91,18 @@ export default function Home() {
                 </div>
 
                 <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-serif font-normal tracking-tight text-[#142334] leading-[1.15]">
-                  {isHindi ? 'आप हर कदम पर सहायता के पात्र हैं।' : 'You deserve support at every step.'}
+                  {isHindi
+                    ? 'आप हर कदम पर सहायता के पात्र हैं।'
+                    : isTelugu
+                    ? 'ప్రతి అడుగులోనూ మీకు సహాయం పొందే హక్కు ఉంది.'
+                    : 'You deserve support at every step.'}
                 </h1>
 
                 <p className="text-base sm:text-lg text-[#64748B] max-w-xl leading-relaxed">
                   {isHindi
-                    ? 'आरवा शुरुआती दौर में ही तनाव की पहचान कर आपको प्रशिक्षित सहायकों से जोड़ता है।'
+                    ? 'आरव्या शुरुआती दौर में ही तनाव की पहचान कर आपको प्रशिक्षित सहायकों से जोड़ता है।'
+                    : isTelugu
+                    ? 'ఆరవ్య ప్రారంభ దశలోనే ఒత్తిడిని గుర్తించి మిమ్మల్ని శిక్షణ పొందిన సహాయకులతో కలుపుతుంది.'
                     : 'Aarvya helps identify rising emotional distress early and connects you to trained human support.'}
                 </p>
 
@@ -111,12 +121,12 @@ export default function Home() {
                   >
                     <span>
                       {user?.role === 'counsellor'
-                        ? isHindi ? 'काउंसलर पोर्टल' : 'Counsellor Portal'
+                        ? isHindi ? 'काउंसलर पोर्टल' : isTelugu ? 'కౌన్సిలర్ పోర్టల్' : 'Counsellor Portal'
                         : user?.role === 'admin'
-                        ? isHindi ? 'प्रशासन पोर्टल' : 'Admin Portal'
+                        ? isHindi ? 'प्रशासन पोर्टल' : isTelugu ? 'అడ్మిన్ పోర్టల్' : 'Admin Portal'
                         : user?.hasCompletedCheckin
-                        ? isHindi ? 'डैशबोर्ड पर जाएं' : 'Dashboard'
-                        : isHindi ? 'सुरक्षित चेक-इन शुरू करें' : 'Start secure check-in'}
+                        ? isHindi ? 'डैशबोर्ड पर जाएं' : isTelugu ? 'డాష్‌బోర్డ్‌కు వెళ్ళండి' : 'Dashboard'
+                        : isHindi ? 'सुरक्षित चेक-इन शुरू करें' : isTelugu ? 'సురక్షిత చెక్-ఇన్ ప్రారంభించండి' : 'Start secure check-in'}
                     </span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Link>
