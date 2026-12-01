@@ -38,6 +38,7 @@ import AuthGuard from '@/components/auth/auth-guard';
 import VictimActionsGrid from '@/components/victim/victim-actions-grid';
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
 import { useAuth } from '@/context/auth-context';
+import { useLanguage } from '@/context/language-context';
 import { api } from '@/lib/api';
 
 // Fallback dictionary for instant translation when API is busy or offline
@@ -71,6 +72,7 @@ const DICTIONARY: Record<string, string> = {
 
 export default function VictimPortal() {
   const { user, updateUser } = useAuth();
+  const { t, language } = useLanguage();
   const [sosModalOpen, setSosModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
 
@@ -241,22 +243,22 @@ export default function VictimPortal() {
   const [tempTime, setTempTime] = useState(checkinTime);
   const [timeSaving, setTimeSaving] = useState(false);
 
-  // Actions list matching the exact 13 items with Daily Check-in prioritized
+  // Actions list matching the exact 14 items translated dynamically
   const actions = [
-    { id: 'daily-checkin', icon: HeartPulse, title: "Daily wellness check-up", desc: "Log feelings, symptoms & real score" },
-    { id: 'chat', icon: MessageSquare, title: 'Talk to Aarvya chatbot', desc: 'Chat with our AI companion' },
-    { id: 'voice-assistant', icon: Mic, title: 'AI voice assistant', desc: 'Speak naturally, get support' },
-    { id: 'translator', icon: Languages, title: 'AI translator', desc: 'Translate in real-time' },
-    { id: 'voice-checkin', icon: Mic2, title: 'Start voice check-in', desc: 'Quick verbal wellness check' },
-    { id: 'face-check', icon: Brain, title: 'Face detection wellness check', desc: 'Analyze wellness indicators' },
-    { id: 'symptoms', icon: Heart, title: 'Tell us about body symptoms', desc: 'Track physical symptoms' },
-    { id: 'mind-games', icon: Gamepad2, title: 'Mind games for wellbeing', desc: 'Play grounding exercises' },
-    { id: 'calming-exercise', icon: Wind, title: 'Start 2-minute calming exercise', desc: 'Guided breathing exercise' },
-    { id: 'request-counsellor', icon: Phone, title: 'Request counsellor call', desc: 'Schedule a call with human support' },
-    { id: 'support-plan', icon: FileText, title: 'My support plan', desc: 'View your personalized plan' },
-    { id: 'case-history', icon: History, title: 'My case history', desc: 'Review past interactions' },
-    { id: 'near-me', icon: MapPin, title: 'Find help near me', desc: 'Locate nearby support services' },
-    { id: 'reminders', icon: Clock, title: 'Care reminders', desc: 'Set medication & appointment reminders' },
+    { id: 'daily-checkin', icon: HeartPulse, title: t('act.daily-checkin.title'), desc: t('act.daily-checkin.desc') },
+    { id: 'chat', icon: MessageSquare, title: t('act.chat.title'), desc: t('act.chat.desc') },
+    { id: 'voice-assistant', icon: Mic, title: t('act.voice-assistant.title'), desc: t('act.voice-assistant.desc') },
+    { id: 'translator', icon: Languages, title: t('act.translator.title'), desc: t('act.translator.desc') },
+    { id: 'voice-checkin', icon: Mic2, title: t('act.voice-checkin.title'), desc: t('act.voice-checkin.desc') },
+    { id: 'face-check', icon: Brain, title: t('act.face-check.title'), desc: t('act.face-check.desc') },
+    { id: 'symptoms', icon: Heart, title: t('act.symptoms.title'), desc: t('act.symptoms.desc') },
+    { id: 'mind-games', icon: Gamepad2, title: t('act.mind-games.title'), desc: t('act.mind-games.desc') },
+    { id: 'calming-exercise', icon: Wind, title: t('act.calming-exercise.title'), desc: t('act.calming-exercise.desc') },
+    { id: 'request-counsellor', icon: Phone, title: t('act.request-counsellor.title'), desc: t('act.request-counsellor.desc') },
+    { id: 'support-plan', icon: FileText, title: t('act.support-plan.title'), desc: t('act.support-plan.desc') },
+    { id: 'case-history', icon: History, title: t('act.case-history.title'), desc: t('act.case-history.desc') },
+    { id: 'near-me', icon: MapPin, title: t('act.near-me.title'), desc: t('act.near-me.desc') },
+    { id: 'reminders', icon: Clock, title: t('act.reminders.title'), desc: t('act.reminders.desc') },
   ];
 
   // ================= 1. CHATBOT STATE & GEMINI API =================
@@ -714,34 +716,34 @@ export default function VictimPortal() {
   // Dynamic Score Categorization:
   const isAssessedScore = isAssessed && distressScore !== null;
   const scoreLevel = !isAssessedScore
-    ? 'Not Assessed'
+    ? t('victim.level.not_assessed')
     : distressScore <= 35
-    ? 'Low'
+    ? t('victim.level.low')
     : distressScore <= 65
-    ? 'Moderate'
-    : 'High';
+    ? t('victim.level.moderate')
+    : t('victim.level.high');
 
   const scoreHeading = !isAssessedScore
-    ? 'Initial Wellness Assessment Pending'
-    : scoreLevel === 'Low'
-    ? 'Low — Wellness steady'
-    : scoreLevel === 'Moderate'
-    ? 'Moderate — Support available'
-    : 'Elevated — Support recommended';
+    ? t('victim.heading.not_assessed')
+    : distressScore <= 35
+    ? t('victim.heading.low')
+    : distressScore <= 65
+    ? t('victim.heading.moderate')
+    : t('victim.heading.high');
 
   const scoreDescription = !isAssessedScore
-    ? `Welcome to Aarvya, ${userName}. Complete your first daily check-in to establish your baseline score and care plan.`
-    : scoreLevel === 'Low'
-    ? 'Your emotional indicators are stable. Routine self-care and gentle check-ins are working well.'
-    : scoreLevel === 'Moderate'
-    ? 'Your score is steady or showing mild tension. Aarvya is here with calming tools, and a counsellor can assist if needed.'
-    : 'High emotional burden detected. A dedicated counsellor has been notified to provide immediate gentle support.';
+    ? t('victim.desc.not_assessed', { name: userName })
+    : distressScore <= 35
+    ? t('victim.desc.low')
+    : distressScore <= 65
+    ? t('victim.desc.moderate')
+    : t('victim.desc.high');
 
   const scoreLevelColor = !isAssessedScore
     ? 'text-slate-700 bg-slate-100 border-slate-300'
-    : scoreLevel === 'Low'
+    : distressScore <= 35
     ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-    : scoreLevel === 'Moderate'
+    : distressScore <= 65
     ? 'text-amber-700 bg-amber-50 border-amber-200'
     : 'text-rose-700 bg-rose-50 border-rose-200';
 
@@ -755,10 +757,10 @@ export default function VictimPortal() {
           <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl sm:text-4xl font-serif font-normal text-[#142334] tracking-tight">
-                Namaste, {userName}. How are you feeling today?
+                {t('victim.greeting', { name: userName })}
               </h1>
               <p className="text-xs sm:text-sm text-[#64748B] mt-1.5">
-                Your confidential support space · Monitored under district care guidelines
+                {t('victim.subtitle')}
               </p>
             </div>
 
@@ -768,7 +770,7 @@ export default function VictimPortal() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition shadow-xs self-start sm:self-auto cursor-pointer active:scale-95"
             >
               <HeartPulse className="w-3.5 h-3.5" />
-              <span>{todayCompleted ? "Update Today's Check-in" : "Start Today's Check-in"}</span>
+              <span>{todayCompleted ? t('victim.checkin.update') : t('victim.checkin.start')}</span>
             </button>
           </div>
 
@@ -807,15 +809,15 @@ export default function VictimPortal() {
                   </span>
                   {todayCompleted ? (
                     <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                      ✓ Checked in today
+                      {t('victim.status.checked_in')}
                     </span>
                   ) : isAssessedScore ? (
                     <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
-                      ● Today's check-in due
+                      {t('victim.status.due')}
                     </span>
                   ) : (
                     <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                      ● First check-in pending
+                      {t('victim.status.pending')}
                     </span>
                   )}
                 </div>
@@ -839,7 +841,7 @@ export default function VictimPortal() {
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-sm hover:shadow cursor-pointer active:scale-95"
                     >
                       <HeartPulse className="w-3.5 h-3.5" />
-                      <span>{isAssessedScore ? "Complete Today's Daily Check-in" : "Start First Wellness Check-in"}</span>
+                      <span>{isAssessedScore ? t('victim.checkin.complete') : t('victim.checkin.first')}</span>
                     </button>
                   ) : (
                     <button
@@ -847,7 +849,7 @@ export default function VictimPortal() {
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3 text-slate-500" />
-                      <span>Update / Retake Today's Check-in</span>
+                      <span>{t('victim.checkin.retake')}</span>
                     </button>
                   )}
                 </div>
@@ -879,8 +881,8 @@ export default function VictimPortal() {
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-full w-full flex flex-col items-center justify-center p-3 text-center bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
-                    <span className="text-[11px] font-semibold text-slate-700">No Check-in History</span>
-                    <span className="text-[10px] text-slate-400 mt-0.5">Complete today's check-in to start tracking trends</span>
+                    <span className="text-[11px] font-semibold text-slate-700">{t('victim.no_history')}</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">{t('victim.no_history_desc')}</span>
                   </div>
                 )}
               </div>
@@ -895,14 +897,14 @@ export default function VictimPortal() {
             {/* Next Check-in Card */}
             <div className="lg:col-span-5 soft-card p-5 rounded-2xl bg-white border border-[#DBE2EB] flex items-center justify-between shadow-xs">
               <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">NEXT GENTLE CHECK-IN</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('victim.next_checkin')}</p>
                 <p className="text-base font-bold text-[#142334] mt-0.5">{checkinTime}</p>
               </div>
               <button
                 onClick={() => setShowTimeModal(true)}
                 className="px-4 py-2 rounded-full border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
               >
-                Change time
+                {t('victim.change_time')}
               </button>
             </div>
 
@@ -916,12 +918,12 @@ export default function VictimPortal() {
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-bold text-sm text-red-900">I feel unsafe / need urgent support</p>
-                  <p className="text-xs text-red-700">A trained person will be alerted right away.</p>
+                  <p className="font-bold text-sm text-red-900">{t('victim.unsafe_title')}</p>
+                  <p className="text-xs text-red-700">{t('victim.unsafe_desc')}</p>
                 </div>
               </div>
               <span className="text-xs font-bold text-red-700 bg-red-200/60 px-3 py-1.5 rounded-full uppercase tracking-wider group-hover:bg-red-200 transition">
-                Emergency SOS
+                {t('victim.sos_badge')}
               </span>
             </button>
           </div>

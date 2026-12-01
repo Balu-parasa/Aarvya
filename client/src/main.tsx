@@ -6,6 +6,7 @@ import App from './App';
 import './globals.css';
 import { AuthProvider } from './context/auth-context';
 import { ThemeProvider } from './context/theme-context';
+import { LanguageProvider } from './context/language-context';
 
 const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '1088737299696-default.apps.googleusercontent.com';
 
@@ -14,9 +15,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <BrowserRouter>
         <ThemeProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </BrowserRouter>
     </GoogleOAuthProvider>

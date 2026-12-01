@@ -13,10 +13,12 @@ import StepBaseline from '@/components/onboarding/step-baseline';
 import StepResults from '@/components/onboarding/step-results';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/auth-context';
+import { useLanguage, SupportedLanguage } from '@/context/language-context';
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, updateUser } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [step, setStep] = useState(1);
   const [displayStep, setDisplayStep] = useState(1);
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
@@ -34,8 +36,11 @@ export default function OnboardingPage() {
     }, 220);
   };
 
-  // Step 1: Language
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  // Step 1: Language (synced with global LanguageContext)
+  const selectedLanguage = language;
+  const setSelectedLanguage = (lang: string) => {
+    setLanguage(lang as SupportedLanguage);
+  };
 
   // Step 2: Consent
   const [consent, setConsent] = useState<ConsentState>({
@@ -186,20 +191,19 @@ export default function OnboardingPage() {
           {displayStep < 5 && (
             <div className="mb-8">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D9488]">
-                STEP {step} OF 4 · INITIAL SETUP
+                {t('onb.step', { step })}
               </span>
               <h1 className="text-3xl sm:text-4xl font-serif font-normal text-[#142334] mt-1.5">
-                {step === 1 && 'Choose your language'}
-                {step === 2 && 'Privacy, dignity & consent'}
-                {step === 3 && 'A few questions to personalise support'}
-                {step === 4 && 'Your starting point'}
+                {step === 1 && t('onb.title.1')}
+                {step === 2 && t('onb.title.2')}
+                {step === 3 && t('onb.title.3')}
+                {step === 4 && t('onb.title.4')}
               </h1>
               <p className="text-xs sm:text-sm text-[#64748B] mt-2">
-                {step === 1 && 'You can change this anytime from any screen.'}
-                {step === 2 &&
-                  'Everything here is optional except basic responses. You can pause or withdraw consent at any time.'}
-                {step === 3 && 'We only ask what is necessary to serve you well. No FIR details are collected here.'}
-                {step === 4 && 'This helps us understand your baseline so we can notice when things feel heavier.'}
+                {step === 1 && t('onb.step1.desc')}
+                {step === 2 && t('onb.consent.text.desc')}
+                {step === 3 && t('onb.title.3')}
+                {step === 4 && t('onb.title.4')}
               </p>
             </div>
           )}

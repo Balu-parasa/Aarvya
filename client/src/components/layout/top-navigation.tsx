@@ -5,6 +5,7 @@ import Link from '@/next-compat';
 import { Shield, AlertCircle, Menu, X, ChevronDown, Check, LogOut, UserCheck } from 'lucide-react';
 import EmergencyModal from '@/components/ui/emergency-modal';
 import { useAuth } from '@/context/auth-context';
+import { useLanguage, SupportedLanguage } from '@/context/language-context';
 import ThemeSelector from '@/components/ui/theme-selector';
 import AarvyaLogo from '@/components/ui/aarvya-logo';
 
@@ -18,25 +19,24 @@ interface TopNavProps {
 export default function TopNavigation({
   role = '',
   showSOS = true,
-  language = 'English',
   onLanguageChange,
 }: TopNavProps) {
   const { user, isAuthenticated, logout } = useAuth();
-  const [currentLang, setCurrentLang] = useState(language);
+  const { language: currentLang, setLanguage, t } = useLanguage();
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sosModalOpen, setSosModalOpen] = useState(false);
 
-  const languages = [
-    { code: 'en', name: 'English' },
-    { code: 'hi', name: 'हिंदी (Hindi)' },
-    { code: 'reg', name: 'Regional (Bhashini)' },
+  const languages: { code: string; value: SupportedLanguage; name: string }[] = [
+    { code: 'en', value: 'English', name: 'English' },
+    { code: 'hi', value: 'Hindi', name: 'हिंदी (Hindi)' },
+    { code: 'te', value: 'Telugu', name: 'తెలుగు (Telugu)' },
   ];
 
-  const handleSelectLang = (name: string) => {
-    setCurrentLang(name);
+  const handleSelectLang = (langValue: SupportedLanguage) => {
+    setLanguage(langValue);
     setLangMenuOpen(false);
-    if (onLanguageChange) onLanguageChange(name);
+    if (onLanguageChange) onLanguageChange(langValue);
   };
 
   return (
@@ -80,11 +80,11 @@ export default function TopNavigation({
                     {languages.map((l) => (
                       <button
                         key={l.code}
-                        onClick={() => handleSelectLang(l.name)}
+                        onClick={() => handleSelectLang(l.value)}
                         className="w-full px-4 py-2 text-left text-xs font-medium hover:bg-slate-50 flex items-center justify-between text-slate-700 cursor-pointer"
                       >
                         {l.name}
-                        {currentLang.startsWith(l.name.split(' ')[0]) && (
+                        {currentLang === l.value && (
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
                         )}
                       </button>
@@ -152,14 +152,14 @@ export default function TopNavigation({
                 {languages.map((l) => (
                   <button
                     key={l.code}
-                    onClick={() => handleSelectLang(l.name)}
+                    onClick={() => handleSelectLang(l.value)}
                     className={`flex-1 py-1.5 rounded-full text-xs font-medium border ${
-                      currentLang.startsWith(l.name.split(' ')[0])
+                      currentLang === l.value
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-white text-slate-700 border-slate-200'
                     }`}
                   >
-                    {l.name.split(' ')[0]}
+                    {l.value}
                   </button>
                 ))}
               </div>
