@@ -77,10 +77,7 @@ Aarvya/
 ```powershell
 cd server
 python manage.py runserver 127.0.0.1:8000
-```
 
-- API Base: `http://127.0.0.1:8000/api/`
-- Test Suite: `python manage.py test`
 
 ### 2. Run the Frontend (`client`)
 
