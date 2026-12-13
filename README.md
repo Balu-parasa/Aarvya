@@ -72,18 +72,3 @@ Aarvya/
 
 ## Quickstart Guide
 
-### 1. Run the Backend (`server`)
-
-```powershell
-cd server
-python manage.py runserver 127.0.0.1:8000
-
-
-### 2. Run the Frontend (`client`)
-
-```powershell
-cd client
-npm run dev
-```
-
-- Web Portal: `http://localhost:3000`
